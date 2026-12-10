@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pronóstico del clima · MORERO</title>
+  <meta name="description" content="Análisis de los pronósticos del clima para la zona de MORERO Semillas y Cereales S.A.">
+  <meta name="theme-color" content="#8F131C">
+  <link rel="icon" href="logo-morero.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="clima.css">
+</head>
+<body>
+  <header class="barra">
+    <img src="logo-morero.png" alt="MORERO Semillas y Cereales S.A." class="barra-logo">
+    <div class="barra-titulo">
+      <h1>Pronóstico del clima</h1>
+      <p class="barra-sub">MORERO Semillas y Cereales S.A.</p>
+    </div>
+  </header>
+
+  <main class="contenedor">
+    <!-- Lugar -->
+    <section class="tarjeta" id="sec-lugar">
+      <h2><span class="num">1</span> Lugar</h2>
+      <div class="grilla">
+        <label>Lugar del pronóstico
+          <select id="lugar-select"></select>
+        </label>
+        <label>Buscar otra localidad
+          <span class="fila-input">
+            <input type="search" id="lugar-buscar" placeholder="Ej.: Pellegrini, Salliqueló, Pehuajó" autocomplete="off">
+            <button type="button" class="boton" id="btn-buscar-lugar">Buscar</button>
+          </span>
+        </label>
+      </div>
+      <ul id="lugar-resultados" class="resultados" hidden></ul>
+      <div class="botones">
+        <button type="button" class="boton boton-primario" id="btn-actualizar">Actualizar pronóstico</button>
+        <button type="button" class="boton" id="btn-mi-ubicacion">Usar mi ubicación</button>
+        <button type="button" class="boton" id="btn-borrar-lugar">Quitar este lugar</button>
+      </div>
+      <p class="estado" id="estado-carga">Cargando pronósticos…</p>
+    </section>
+
+    <!-- Informe del climatólogo -->
+    <section class="tarjeta tarjeta-destacada" id="sec-informe">
+      <h2><span class="num">2</span> Pronóstico del climatólogo</h2>
+      <div id="tiles" class="tiles"></div>
+      <div id="avisos" class="avisos"></div>
+      <div id="informe-texto" class="informe-texto"><p class="ayuda">Esperando los datos de los modelos…</p></div>
+      <div class="botones">
+        <button type="button" class="boton boton-primario" id="btn-pdf">Descargar PDF</button>
+        <button type="button" class="boton" id="btn-guardar-informe">Guardar informe</button>
+        <button type="button" class="boton boton-whatsapp" id="btn-whatsapp">Copiar para WhatsApp</button>
+        <button type="button" class="boton" id="btn-excel">Descargar Excel</button>
+      </div>
+      <p class="ayuda">Al descargar el PDF el informe también queda guardado en «Informes guardados» y, si entraste a la nube, se copia solo a la nube.</p>
+    </section>
+
+    <!-- Día por día -->
+    <section class="tarjeta" id="sec-dias">
+      <h2><span class="num">3</span> Pronóstico día por día (consenso de todas las fuentes)</h2>
+      <div class="tabla-scroll"><table class="tabla" id="tabla-consenso"></table></div>
+      <p class="ayuda">«Confianza» combina cuánto coinciden las fuentes entre sí y cuántos días faltan. Más allá de 7 días tomalo como tendencia, no como dato exacto.</p>
+      <div class="graficos">
+        <figure class="grafico"><figcaption>Temperaturas máxima y mínima (°C) — línea: consenso; franja: rango entre fuentes; punteado: normal de la zona</figcaption><div class="lienzo" id="g-temp"></div></figure>
+        <figure class="grafico"><figcaption>Lluvia diaria (mm) — barra: consenso; raya: rango probable</figcaption><div class="lienzo" id="g-lluvia"></div></figure>
+        <figure class="grafico"><figcaption>Probabilidad de lluvia de 1 mm o más (%)</figcaption><div class="lienzo" id="g-prob"></div></figure>
+      </div>
+    </section>
+
+    <!-- Comparación -->
+    <section class="tarjeta" id="sec-comparar">
+      <h2><span class="num">4</span> Comparación entre pronósticos</h2>
+      <div class="opciones-fila">
+        <label>Ver
+          <select id="comp-variable">
+            <option value="lluvia">Lluvia (mm)</option>
+            <option value="tmax">Temperatura máxima (°C)</option>
+            <option value="tmin">Temperatura mínima (°C)</option>
+            <option value="viento">Ráfagas máximas (km/h)</option>
+          </select>
+        </label>
+      </div>
+      <div class="tabla-scroll"><table class="tabla tabla-comp" id="tabla-comparacion"></table></div>
+      <p class="ayuda">▲ / ▼: el valor se aleja bastante del consenso. Así se ve qué fuente «se corta sola».</p>
+      <div class="tabla-scroll"><table class="tabla" id="tabla-fuentes"></table></div>
+      <div class="graficos">
+        <figure class="grafico"><figcaption>Lluvia acumulada próximos 7 días según cada fuente (mm)</figcaption><div class="lienzo" id="g-acum-fuentes"></div></figure>
+      </div>
+    </section>
+
+    <!-- Pulverización -->
+    <section class="tarjeta" id="sec-pulverizar">
+      <h2><span class="num">5</span> Ventanas para pulverizar (próximos 5 días)</h2>
+      <p class="ayuda">Hora por hora, de 6 a 21 h. ✓ apta: viento 5 a 15 km/h, Delta T entre 2 y 8, menos de 30 °C y sin lluvia. ~ con cuidado. ✗ no conviene. Tocá una casilla para ver el detalle.</p>
+      <div class="tabla-scroll"><table class="tabla tabla-pulv" id="tabla-pulverizar"></table></div>
+      <p class="ayuda" id="pulv-detalle"></p>
+    </section>
+
+    <!-- Lluvias y normal -->
+    <section class="tarjeta" id="sec-lluvias">
+      <h2><span class="num">6</span> Lluvias: últimos 30 días, próximos 14 y lo normal</h2>
+      <div id="contexto" class="tiles"></div>
+      <div class="graficos">
+        <figure class="grafico"><figcaption>Lluvia acumulada desde hace 30 días (mm) — registrada/estimada y pronosticada, contra lo normal (1991-2020)</figcaption><div class="lienzo" id="g-acum-30"></div></figure>
+      </div>
+      <h3>Lluvias medidas en el campo (pluviómetro)</h3>
+      <p class="ayuda">Si cargás lo que midió tu pluviómetro, se usa en lugar de la estimación y sirve para ver qué modelo acierta más.</p>
+      <div class="fila-input fila-registro">
+        <input type="date" id="reg-fecha" aria-label="Fecha">
+        <input type="number" id="reg-mm" min="0" step="0.5" inputmode="decimal" placeholder="mm" aria-label="Milímetros">
+        <button type="button" class="boton" id="btn-reg-agregar">Agregar</button>
+      </div>
+      <div class="botones">
+        <label class="boton">Subir Excel de lluvias<input type="file" id="archivo-lluvias" accept=".xlsx,.xls,.ods,.csv" hidden></label>
+        <button type="button" class="boton boton-texto" id="btn-plantilla-lluvias">Bajar planilla modelo</button>
+      </div>
+      <div id="lista-registros" class="lista-chica"></div>
+    </section>
+
+    <!-- Fuentes -->
+    <section class="tarjeta" id="sec-fuentes">
+      <h2><span class="num">7</span> Fuentes del pronóstico</h2>
+      <h3>Modelos que se leen solos</h3>
+      <p class="ayuda">Son los modelos que usan los servicios meteorológicos del mundo. Se leen automáticamente (Open-Meteo, gratuito, sin clave). El peso indica cuánto cuenta cada uno en el consenso.</p>
+      <div id="lista-modelos" class="lista-fuentes"></div>
+      <h3>Páginas que agregás vos</h3>
+      <p class="ayuda">Las páginas web no dejan que otra página lea sus datos, así que se abre la página y se copian sus valores (o se sube un Excel). Entran en el consenso según la confianza que les pongas.</p>
+      <div id="lista-paginas" class="lista-fuentes"></div>
+      <div class="botones">
+        <button type="button" class="boton" id="btn-agregar-pagina">Agregar una página</button>
+        <label class="boton">Subir Excel de pronósticos<input type="file" id="archivo-pronosticos" accept=".xlsx,.xls,.ods,.csv" hidden></label>
+        <button type="button" class="boton boton-texto" id="btn-plantilla-pronosticos">Bajar planilla modelo</button>
+      </div>
+      <details class="sugeridas">
+        <summary>¿Qué páginas conviene agregar? (mi recomendación)</summary>
+        <div class="tabla-scroll"><table class="tabla" id="tabla-sugeridas"></table></div>
+      </details>
+    </section>
+
+    <!-- Aciertos -->
+    <section class="tarjeta" id="sec-aciertos">
+      <h2><span class="num">8</span> ¿Qué modelo acierta más en esta zona?</h2>
+      <p class="ayuda">Cada día que abrís la página se guarda lo que dijo cada modelo. Cuando esos días pasan, se compara con lo que ocurrió (tu pluviómetro si lo cargaste; si no, la estimación). Con 7 días o más comparados, el consenso le da más peso a los que aciertan más.</p>
+      <div class="tabla-scroll"><table class="tabla" id="tabla-aciertos"></table></div>
+    </section>
+
+    <!-- Informes guardados y copias -->
+    <section class="tarjeta" id="sec-guardados">
+      <h2><span class="num">9</span> Informes guardados y copias de seguridad</h2>
+      <div id="lista-informes" class="lista-chica"></div>
+      <div class="botones">
+        <button type="button" class="boton boton-primario" id="btn-nube">Guardar en la nube</button>
+        <button type="button" class="boton" id="btn-copia">Bajar copia a mi PC</button>
+        <button type="button" class="boton" id="btn-restaurar">Restaurar una copia</button>
+      </div>
+      <p class="ayuda" id="nube-estado-txt">Todo se guarda en este navegador. Con «Guardar en la nube» (correo y contraseña de MORERO) se copia a la nube y se ve igual en la PC y en el celular. «Bajar copia a mi PC» descarga un archivo con todo (lugares, páginas, lluvias e informes).</p>
+    </section>
+
+    <p class="pie">Datos de modelos: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ECMWF, NOAA, DWD, Met Office, Environment Canada, Météo-France, JMA), licencia CC BY 4.0. Normales: reanálisis ERA5 1991-2020. Este informe se arma automáticamente: ante alertas, consultá siempre el <a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">SMN</a>.</p>
+  </main>
+
+  <!-- Agregar / editar página -->
+  <dialog id="dlg-pagina" class="dialogo">
+    <form method="dialog" id="form-pagina">
+      <h3 id="dlg-pagina-titulo">Agregar una página</h3>
+      <label>Nombre <input type="text" name="nombre" required placeholder="Ej.: SMN, Meteored, Windy"></label>
+      <label>Dirección (link) <input type="url" name="url" placeholder="https://…"></label>
+      <label>Confianza
+        <select name="confianza">
+          <option value="alta">Alta (cuenta como un modelo)</option>
+          <option value="media" selected>Media (cuenta poco más de la mitad)</option>
+          <option value="baja">Baja (cuenta poco)</option>
+        </select>
+      </label>
+      <div class="botones">
+        <button type="button" class="boton" data-cerrar>Cancelar</button>
+        <button type="submit" class="boton boton-primario">Guardar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Cargar valores de una página -->
+  <dialog id="dlg-valores" class="dialogo dialogo-ancho">
+    <form method="dialog" id="form-valores">
+      <h3 id="dlg-valores-titulo">Cargar valores</h3>
+      <p class="ayuda" id="dlg-valores-ayuda"></p>
+      <div class="tabla-scroll"><table class="tabla tabla-valores" id="tabla-valores"></table></div>
+      <div class="botones">
+        <button type="button" class="boton" data-cerrar>Cancelar</button>
+        <button type="button" class="boton" id="btn-valores-borrar">Borrar todo</button>
+        <button type="submit" class="boton boton-primario">Guardar valores</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="tooltip" class="tooltip" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="nube-config.js"></script>
+  <script src="nube.js"></script>
+  <script src="vendor/xlsx.full.min.js"></script>
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <script src="vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="clima.js"></script>
+</body>
+</html>
