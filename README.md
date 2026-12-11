@@ -25,7 +25,8 @@ Importar este repositorio en Vercel y aceptar. No hay que configurar nada: es un
 - **Alertas del SMN** (canal oficial CAP, CC BY 4.0): si hay una alerta vigente que toca el lugar, aparece arriba de todo en rojo, en los avisos, en el informe, en el PDF y en el texto de WhatsApp. Mientras la página está abierta se revisa cada 20 minutos y avisa si aparece una nueva.
 - **MET Norway** (Instituto Meteorológico de Noruega, app Yr; gratuito, sin clave, CC BY 4.0). Parte del modelo europeo con correcciones propias, por eso pesa un poco menos.
 - El SMN, sus alertas y MET Norway se leen con los archivos de la carpeta `api/`, que Vercel hace funcionar solos (no hay que configurar nada). Abriendo `index.html` directo desde la PC, sin Vercel, esas fuentes no aparecen y el resto funciona igual.
-- Normales 2006-2025 del reanálisis ERA5 (se bajan una vez por lugar y quedan guardadas).
+- **Registro de lluvias de Tres Lomas** ([lluvias-tres-lomas.vercel.app](https://lluvias-tres-lomas.vercel.app/), lluvias mensuales desde 1929): para Tres Lomas (hasta 30 km) la lluvia normal sale de ese registro y no de un modelo, y el informe dice cuánto llovió en el mes, en el año y en la campaña (octubre a marzo) contra lo normal a esa fecha, y con cuánto cerraría el mes si se cumple el pronóstico. Se lee solo cada vez que se abre la página: cuando se carga un mes nuevo en esa página, aparece acá.
+- Temperaturas normales 2006-2025 del reanálisis ERA5 (y lluvia normal para otros lugares). Se bajan una vez por lugar y quedan guardadas.
 
 ### ¿Por qué las páginas que agrego no se actualizan solas?
 

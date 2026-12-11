@@ -184,6 +184,32 @@
       return o;
     });
   }
+  // Registro mensual de lluvias de Tres Lomas (página «Lluvias en Tres Lomas» de MORERO, se actualiza al cargar cada mes).
+  var REGISTRO_URL = 'https://lluvias-tres-lomas.vercel.app/datos.js';
+  var TRES_LOMAS = { lat: -36.457, lon: -62.862 };
+  function distKm(a, b) {
+    var rad = Math.PI / 180, x = Math.sin((b.lat - a.lat) * rad / 2) * Math.sin((b.lat - a.lat) * rad / 2) +
+      Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lon - a.lon) * rad / 2) * Math.sin((b.lon - a.lon) * rad / 2);
+    return 12742 * Math.asin(Math.sqrt(x));
+  }
+  function pedirRegistro(l) {
+    if (distKm(l, TRES_LOMAS) > 30) return Promise.resolve(null);   // el registro es de Tres Lomas
+    return fetch(REGISTRO_URL, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (t) {
+      var ini = t.indexOf('['), fin = t.lastIndexOf(']');
+      var filas = JSON.parse(t.slice(ini, fin + 1));
+      return filas && filas.length ? filas : null;
+    });
+  }
+  var MESES_REG = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  var MESES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function diasDelMes(anio, mes) { return new Date(Date.UTC(anio, mes + 1, 0)).getUTCDate(); }
+  // Promedio de cada mes con los años completos (12 meses cargados) anteriores al actual.
+  function promediosRegistro(filas, hastaAnio) {
+    var compl = filas.filter(function (f) { return f.anio < hastaAnio && MESES_REG.every(function (m) { return f[m] != null; }); });
+    if (compl.length < 10) return null;
+    return { meses: MESES_REG.map(function (m) { return suma(compl.map(function (f) { return f[m]; })) / compl.length; }), desde: compl[0].anio, hasta: compl[compl.length - 1].anio, n: compl.length };
+  }
+
   function pedirAlertas(l) { return getJSON('api/alertas?' + qs({ lat: l.lat, lon: l.lon, nombre: l.nombre })); }
   var NIVEL = { minor: 'leve', moderate: 'moderada', severe: 'severa', extreme: 'extrema' };
   function horaAlerta(iso) {
@@ -281,7 +307,8 @@
       Promise.all([pedirEnsamble(l, 'ecmwf_ifs025').catch(nada), pedirEnsamble(l, 'gfs025').catch(nada)]),
       pedirNormales(l).catch(nada),
       pedidoSmn,
-      pedirAlertas(l).catch(nada)
+      pedirAlertas(l).catch(nada),
+      pedirRegistro(l).catch(nada)
     ]).then(function (res) {
       var modelos = {};
       activos.forEach(function (m, i) { if (res[1][i] && Object.keys(res[1][i]).length) modelos[m.id] = res[1][i]; });
@@ -293,7 +320,8 @@
           o.lluvia = o.lluvia.concat(e[f].lluvia); o.tmin = o.tmin.concat(e[f].tmin); o.tmax = o.tmax.concat(e[f].tmax);
         });
       });
-      datos = { lugar: l, base: res[0], modelos: modelos, ens: ens, normales: res[3], smn: res[4], alertas: res[5], hoy: hoyISO(), leido: ahoraTxt() };
+      datos = { lugar: l, base: res[0], modelos: modelos, ens: ens, normales: res[3], smn: res[4], alertas: res[5], registro: res[6], hoy: hoyISO(), leido: ahoraTxt() };
+      datos.registroProm = res[6] ? promediosRegistro(res[6], +datos.hoy.slice(0, 4)) : null;
       guardarFoto();
       analizarYMostrar();
       var nm = Object.keys(modelos).length;
@@ -423,7 +451,13 @@
     var d = datos.base.daily || {}, i = (d.time || []).indexOf(f);
     return i < 0 || !d[nombre] ? null : d[nombre][i];
   }
-  function normalDe(f) { return datos.normales ? datos.normales[f.slice(5)] || datos.normales[f.slice(5) === '02-29' ? '02-28' : ''] : null; }
+  // Normal del día: temperaturas de ERA5; lluvia del registro de Tres Lomas si está, si no de ERA5.
+  function normalDe(f) {
+    var n = datos.normales ? datos.normales[f.slice(5)] || null : null;
+    var tx = n ? n[0] : null, tn = n ? n[1] : null, ll = n ? n[2] : null;
+    if (datos.registroProm) { var mes = +f.slice(5, 7) - 1; ll = Math.round(datos.registroProm.meses[mes] / diasDelMes(+f.slice(0, 4), mes) * 100) / 100; }
+    return tx == null && ll == null ? null : [tx, tn, ll];
+  }
 
   function deltaT(t, hr) {
     var tw = t * Math.atan(0.151977 * Math.sqrt(hr + 8.313659)) + Math.atan(t + hr) - Math.atan(hr - 1.676331) +
@@ -523,11 +557,12 @@
     function num0(x) { return x == null || x === '' || isNaN(x) ? null : r1(Number(x)); }
 
     // Resumen
+    var hayLl = !!(datos.normales || datos.registroProm);
     var d7 = dias.slice(0, 7), d14 = dias.slice(0, 14);
     var res = {
       ll7: r1(suma(d7.map(function (d) { return d.lluvia; }))), ll14: r1(suma(d14.map(function (d) { return d.lluvia; }))),
-      nl7: datos.normales ? r1(suma(d7.map(function (d) { return d.nLl; }))) : null,
-      nl14: datos.normales ? r1(suma(d14.map(function (d) { return d.nLl; }))) : null,
+      nl7: hayLl ? r1(suma(d7.map(function (d) { return d.nLl; }))) : null,
+      nl14: hayLl ? r1(suma(d14.map(function (d) { return d.nLl; }))) : null,
       tx7: r1(prom(d7.map(function (d) { return d.tmax; }))), tn7: r1(prom(d7.map(function (d) { return d.tmin; }))),
       ntx7: datos.normales ? r1(prom(d7.map(function (d) { return d.nTx; }))) : null,
       ntn7: datos.normales ? r1(prom(d7.map(function (d) { return d.nTn; }))) : null,
@@ -540,23 +575,70 @@
     var obs = observado(), pasado = [];
     for (var j = 30; j >= 1; j--) {
       var fp = sumarDias(hoy, -j), o = obs[fp];
-      var np = datos.normales ? (datos.normales[fp.slice(5)] || [null, null, 0]) : null;
+      var np = normalDe(fp);
       pasado.push({ f: fp, ll: o && o.lluvia != null ? r1(o.lluvia) : null, medida: o ? o.medida : false, nl: np ? np[2] : null });
     }
     res.ll30 = r1(suma(pasado.map(function (p) { return p.ll; })));
-    res.nl30 = datos.normales ? r1(suma(pasado.map(function (p) { return p.nl; }))) : null;
+    res.nl30 = hayLl ? r1(suma(pasado.map(function (p) { return p.nl; }))) : null;
     res.medidas30 = pasado.filter(function (p) { return p.medida; }).length;
 
     var pulv = ventanasPulverizar();
     var Rr = {
       v: 1, id: uid(), emitido: ahoraTxt(), hoy: hoy, lugar: { nombre: datos.lugar.nombre, lat: datos.lugar.lat, lon: datos.lugar.lon },
-      dias: dias, comp: comp, res: res, pasado: pasado, pulv: pulv, hayNormales: !!datos.normales,
+      dias: dias, comp: comp, res: res, pasado: pasado, pulv: pulv, hayNormales: !!datos.normales, hayLluviaNormal: hayLl,
+      fuenteNormalLluvia: datos.registroProm ? 'registro de Tres Lomas ' + datos.registroProm.desde + '-' + datos.registroProm.hasta : 'ERA5 2006-2025',
+      registro: resumenRegistro(dias),
       hayEns: Object.keys(datos.ens).length > 0, nEns: datos.ens[hoy] ? datos.ens[hoy].lluvia.length : 0,
       alertasSmn: datos.alertas ? (datos.alertas.alertas || []) : null, alertasRevisado: datos.alertas ? ahoraTxt() : ''
     };
     Rr.texto = redactar(Rr);
     Rr.avisos = avisosGenerales(Rr);
     return Rr;
+  }
+
+  // Lo llovido según el registro de Tres Lomas: mes, año y campaña (octubre a marzo), contra el promedio a la misma fecha.
+  function resumenRegistro(dias) {
+    var filas = datos.registro, P = datos.registroProm;
+    if (!filas || !P) return null;
+    var anio = +datos.hoy.slice(0, 4), mes = +datos.hoy.slice(5, 7) - 1, dia = +datos.hoy.slice(8, 10);
+    var fila = function (a) { return filas.filter(function (f) { return f.anio === a; })[0] || {}; };
+    var fa = fila(anio), dm = diasDelMes(anio, mes), frac = dia / dm;
+    // Último mes con dato cargado
+    var ultimo = null;
+    filas.forEach(function (f) { MESES_REG.forEach(function (m, i) { if (f[m] != null) ultimo = { anio: f.anio, mes: i }; }); });
+    var llMes = fa[MESES_REG[mes]];
+    // Si el mes actual todavía no se cargó, se compara hasta el último mes cargado.
+    var fracAct = llMes == null ? 0 : frac;
+    var hasta = llMes == null ? 'hasta ' + MESES_LARGO[(mes + 11) % 12] : 'a esta fecha';
+    // Lo que falta del mes según el pronóstico (si el fin de mes entra en los 15 días)
+    var finMes = datos.hoy.slice(0, 8) + String(dm).padStart(2, '0');
+    var resto = dias.filter(function (d) { return d.f >= datos.hoy && d.f <= finMes; });
+    var cubre = resto.length && resto[resto.length - 1].f === finMes;
+    var pron = r1(suma(resto.map(function (d) { return d.lluvia; })));
+    // Año
+    var llAnio = 0, prAnio = 0;
+    for (var i = 0; i <= mes; i++) { var v = fa[MESES_REG[i]]; if (v != null) llAnio += v; prAnio += i < mes ? P.meses[i] : P.meses[i] * fracAct; }
+    // Campaña octubre a marzo
+    var enCampania = mes >= 9 || mes <= 2, camp = null;
+    if (enCampania) {
+      var a0 = mes >= 9 ? anio : anio - 1, llC = 0, prC = 0, meses = [];
+      for (var k = 9; k <= 14; k++) {
+        var mm = k % 12, aa = k < 12 ? a0 : a0 + 1;
+        if (aa > anio || (aa === anio && mm > mes)) break;
+        var vv = fila(aa)[MESES_REG[mm]]; if (vv != null) llC += vv;
+        prC += (aa === anio && mm === mes) ? P.meses[mm] * fracAct : P.meses[mm];
+        meses.push(mm);
+      }
+      var totalC = suma([9, 10, 11, 0, 1, 2].map(function (m) { return P.meses[m]; }));
+      camp = { nombre: a0 + '/' + String(a0 + 1).slice(2), llovido: r1(llC), promFecha: r1(prC), promTotal: r1(totalC) };
+    }
+    return {
+      fuente: 'Registro de lluvias de Tres Lomas', desde: P.desde, hasta: P.hasta,
+      mes: MESES_LARGO[mes], llMes: llMes == null ? null : r1(llMes), promMes: r1(P.meses[mes]), promMesFecha: r1(P.meses[mes] * frac),
+      pronRestoMes: pron, cierreMes: cubre && llMes != null ? r1(llMes + pron) : null, cubreFinMes: !!cubre,
+      corte: hasta, anio: anio, llAnio: r1(llAnio), promAnioFecha: r1(prAnio), promAnio: r1(suma(P.meses)), campania: camp,
+      ultimo: ultimo ? MESES_LARGO[ultimo.mes] + ' ' + ultimo.anio : ''
+    };
   }
 
   function ventanasPulverizar() {
@@ -645,7 +727,7 @@
     // Segunda semana
     var s2 = D.slice(7, 14), t2 = [];
     if (s2.length) {
-      var ll2 = r1(suma(s2.map(function (d) { return d.lluvia; }))), nl2 = Rr.hayNormales ? r1(suma(s2.map(function (d) { return d.nLl; }))) : null;
+      var ll2 = r1(suma(s2.map(function (d) { return d.lluvia; }))), nl2 = Rr.hayLluviaNormal ? r1(suma(s2.map(function (d) { return d.nLl; }))) : null;
       var tx2 = prom(s2.map(function (d) { return d.tmax; })), ntx2 = Rr.hayNormales ? prom(s2.map(function (d) { return d.nTx; })) : null;
       var c2 = comparaNormal(ll2, nl2, 0.3);
       t2.push('Tendencia (menor confianza): ' + (ll2 < 3 ? 'seguiría mayormente seco' : 'se insinúan lluvias por unos ' + num(ll2) + ' mm en total') +
@@ -671,6 +753,15 @@
       tl.push((ev.desde === ev.hasta ? cap(diaLargo(ev.desde)) : 'Del ' + diaLargo(ev.desde) + ' al ' + diaLargo(ev.hasta)) + ': unos ' + num(ev.mm) + ' mm' +
         (ev.hi ? ' (rango probable ' + num(ev.lo) + ' a ' + num(ev.hi) + ' mm)' : '') + ', probabilidad ' + pct(ev.pmax) + '.');
     });
+    var RG = Rr.registro;
+    if (RG) {
+      tl.push('Registro de Tres Lomas: en ' + RG.mes + ' ' + (RG.llMes == null ? 'todavía no hay lluvias cargadas' : 'llovieron ' + num(RG.llMes, 1) + ' mm') +
+        ' (el promedio del mes completo es ' + num(RG.promMes) + ' mm).' +
+        (RG.cierreMes != null ? ' Si se cumple el pronóstico, el mes cerraría con unos ' + num(RG.cierreMes) + ' mm, ' + (comparaNormal(RG.cierreMes, RG.promMes, 0.2) === 'normal' ? 'cerca de lo normal' : comparaNormal(RG.cierreMes, RG.promMes, 0.2) + ' de lo normal') + '.' :
+          RG.pronRestoMes > 0 ? ' El pronóstico suma ' + num(RG.pronRestoMes) + ' mm más en los próximos días.' : ''));
+      tl.push('En ' + RG.anio + ' llovieron ' + num(RG.llAnio) + ' mm; lo normal ' + RG.corte + ' es ' + num(RG.promAnioFecha) + ' mm (' + (RG.llAnio >= RG.promAnioFecha ? '+' : '') + num(RG.llAnio - RG.promAnioFecha) + ' mm).');
+      if (RG.campania) tl.push('Campaña ' + RG.campania.nombre + ' (octubre a marzo): ' + num(RG.campania.llovido) + ' mm hasta ahora, contra ' + num(RG.campania.promFecha) + ' mm normales ' + RG.corte + ' (la campaña completa promedia ' + num(RG.campania.promTotal) + ' mm).');
+    }
     sec.push({ titulo: 'Lluvias', lista: tl });
 
     // Riesgos
@@ -871,7 +962,11 @@
       { t: 'Últimos 30 días', v: num(S.ll30) + ' <small>mm</small>', n: (S.medidas30 ? S.medidas30 + ' días medidos con pluviómetro' : 'Estimado por satélite y modelos') },
       { t: 'Normal para esos 30 días', v: num(S.nl30) + ' <small>mm</small>', n: c30 ? 'Quedó ' + (c30 === 'normal' ? 'cerca de lo normal' : c30 + ' de lo normal') : '' },
       { t: 'Próximos 14 días', v: num(S.ll14) + ' <small>mm</small>', n: S.nl14 != null ? 'Normal: ' + num(S.nl14) + ' mm' : '' }
-    ].map(htmlTile).join('');
+    ].concat(Rr.registro ? [
+      { t: 'Llovido en ' + Rr.registro.mes + ' (registro)', v: (Rr.registro.llMes == null ? '—' : num(Rr.registro.llMes, 1)) + ' <small>mm</small>', n: (Rr.registro.llMes == null ? 'Sin cargar todavía · ' : '') + 'Promedio del mes: ' + num(Rr.registro.promMes) + ' mm' + (Rr.registro.cierreMes != null ? ' · cerraría con ~' + num(Rr.registro.cierreMes) : '') },
+      { t: 'Llovido en ' + Rr.registro.anio, v: num(Rr.registro.llAnio) + ' <small>mm</small>', n: 'Normal ' + Rr.registro.corte + ': ' + num(Rr.registro.promAnioFecha) + ' mm' }
+    ].concat(Rr.registro.campania ? [{ t: 'Campaña ' + Rr.registro.campania.nombre + ' (oct-mar)', v: num(Rr.registro.campania.llovido) + ' <small>mm</small>', n: 'Normal ' + Rr.registro.corte + ': ' + num(Rr.registro.campania.promFecha) + ' mm' }] : []) : []).map(htmlTile).join('') +
+      (Rr.registro ? '<p class="ayuda">Datos del <a href="https://lluvias-tres-lomas.vercel.app/" target="_blank" rel="noopener">registro de lluvias de Tres Lomas</a> (' + Rr.registro.desde + '-' + Rr.registro.hasta + ', último mes cargado: ' + esc(Rr.registro.ultimo) + '). Lo normal de lluvia de esta página sale de ese registro.</p>' : '');
     mostrarRegistros();
   }
 
@@ -925,10 +1020,10 @@
     sp.acumF = { tipo: 'barrasH', unidad: 'mm', items: items, ref: Rr.res.nl7, refNombre: 'Normal' };
     // Acumulado desde hace 30 días
     var xs = [], obsA = [], proA = [], norA = [], ao = 0, an = 0;
-    Rr.pasado.forEach(function (p) { ao += p.ll || 0; an += p.nl || 0; xs.push(diaCorto(p.f)); obsA.push(r1(ao)); proA.push(null); norA.push(Rr.hayNormales ? r1(an) : null); });
+    Rr.pasado.forEach(function (p) { ao += p.ll || 0; an += p.nl || 0; xs.push(diaCorto(p.f)); obsA.push(r1(ao)); proA.push(null); norA.push(Rr.hayLluviaNormal ? r1(an) : null); });
     proA[proA.length - 1] = r1(ao);
     var ap = ao;
-    Rr.dias.slice(0, 14).forEach(function (d) { ap += d.lluvia || 0; an += d.nLl || 0; xs.push(cap(diaCorto(d.f))); obsA.push(null); proA.push(r1(ap)); norA.push(Rr.hayNormales ? r1(an) : null); });
+    Rr.dias.slice(0, 14).forEach(function (d) { ap += d.lluvia || 0; an += d.nLl || 0; xs.push(cap(diaCorto(d.f))); obsA.push(null); proA.push(r1(ap)); norA.push(Rr.hayLluviaNormal ? r1(an) : null); });
     sp.acum30 = {
       x: xs, unidad: 'mm', yMin: 0, marcaX: Rr.pasado.length - 0.5, marcaTxt: 'hoy', series: [
         { tipo: 'linea', nombre: 'Llovió', valores: obsA, color: BORDO },
@@ -1539,7 +1634,7 @@
         (Rr.comp.some(function (c) { return c.tipo === 'pagina'; }) ? ' y las páginas ' + Rr.comp.filter(function (c) { return c.tipo === 'pagina'; }).map(function (c) { return c.nombre; }).join(', ') : '') +
         '. Las temperaturas son el promedio ponderado de las fuentes (el ECMWF y los modelos que más aciertan en la zona pesan más); la lluvia es la mediana ponderada, ' +
         'y la probabilidad combina cuántas fuentes dan lluvia con ' + (Rr.hayEns ? Rr.nEns + ' corridas de ensamble (ECMWF y GFS)' : 'el acuerdo entre modelos') + '. ' +
-        'Las normales son el promedio 2006-2025 (ERA5). Datos: Open-Meteo (CC BY 4.0). Ante alertas, consultar siempre al SMN.');
+        'Temperaturas normales: promedio 2006-2025 (ERA5); lluvia normal: ' + Rr.fuenteNormalLluvia + '. Datos: Open-Meteo y MET Norway (CC BY 4.0) y SMN (datos abiertos). Ante alertas, consultar siempre al SMN.');
 
       // Pie en todas las hojas
       var tot = doc.internal.getNumberOfPages();
