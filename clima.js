@@ -184,6 +184,29 @@
       return o;
     });
   }
+  function pedirAlertas(l) { return getJSON('api/alertas?' + qs({ lat: l.lat, lon: l.lon, nombre: l.nombre })); }
+  var NIVEL = { minor: 'leve', moderate: 'moderada', severe: 'severa', extreme: 'extrema' };
+  function horaAlerta(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    return isNaN(d) ? iso : d.toLocaleString('es-AR', { timeZone: TZ, weekday: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' h';
+  }
+  function textoAlerta(a) {
+    return (a.titulo || ('Alerta por ' + a.evento)) + (a.zona ? ' (' + a.zona + ')' : '') +
+      (a.desde ? ', desde el ' + horaAlerta(a.desde) : '') + (a.hasta ? ' hasta el ' + horaAlerta(a.hasta) : '') + '.' + (a.descripcion ? ' ' + a.descripcion : '');
+  }
+  function claveAlertas(j) { return ((j && j.alertas) || []).map(function (a) { return a.evento + a.desde + a.hasta; }).sort().join('|'); }
+  // Mientras la página está abierta, se revisan las alertas del SMN cada 20 minutos.
+  setInterval(function () {
+    if (!datos || document.hidden) return;
+    pedirAlertas(datos.lugar).then(function (j) {
+      if (claveAlertas(j) === claveAlertas(datos.alertas)) { datos.alertas = j; mostrarAlertas(); return; }
+      var nuevas = j.alertas.length > ((datos.alertas && datos.alertas.alertas) || []).length;
+      datos.alertas = j; analizarYMostrar();
+      if (nuevas) toast('⚠ Nueva alerta del SMN para la zona.');
+    }).catch(function () { /* sin conexión: se reintenta */ });
+  }, 20 * 60 * 1000);
+
   function textoSmn() {
     var j = datos && datos.smn;
     if (!j) return ' SMN: no disponible (solo funciona con la página publicada en Vercel).';
@@ -257,7 +280,8 @@
       })),
       Promise.all([pedirEnsamble(l, 'ecmwf_ifs025').catch(nada), pedirEnsamble(l, 'gfs025').catch(nada)]),
       pedirNormales(l).catch(nada),
-      pedidoSmn
+      pedidoSmn,
+      pedirAlertas(l).catch(nada)
     ]).then(function (res) {
       var modelos = {};
       activos.forEach(function (m, i) { if (res[1][i] && Object.keys(res[1][i]).length) modelos[m.id] = res[1][i]; });
@@ -269,7 +293,7 @@
           o.lluvia = o.lluvia.concat(e[f].lluvia); o.tmin = o.tmin.concat(e[f].tmin); o.tmax = o.tmax.concat(e[f].tmax);
         });
       });
-      datos = { lugar: l, base: res[0], modelos: modelos, ens: ens, normales: res[3], smn: res[4], hoy: hoyISO(), leido: ahoraTxt() };
+      datos = { lugar: l, base: res[0], modelos: modelos, ens: ens, normales: res[3], smn: res[4], alertas: res[5], hoy: hoyISO(), leido: ahoraTxt() };
       guardarFoto();
       analizarYMostrar();
       var nm = Object.keys(modelos).length;
@@ -527,7 +551,8 @@
     var Rr = {
       v: 1, id: uid(), emitido: ahoraTxt(), hoy: hoy, lugar: { nombre: datos.lugar.nombre, lat: datos.lugar.lat, lon: datos.lugar.lon },
       dias: dias, comp: comp, res: res, pasado: pasado, pulv: pulv, hayNormales: !!datos.normales,
-      hayEns: Object.keys(datos.ens).length > 0, nEns: datos.ens[hoy] ? datos.ens[hoy].lluvia.length : 0
+      hayEns: Object.keys(datos.ens).length > 0, nEns: datos.ens[hoy] ? datos.ens[hoy].lluvia.length : 0,
+      alertasSmn: datos.alertas ? (datos.alertas.alertas || []) : null, alertasRevisado: datos.alertas ? ahoraTxt() : ''
     };
     Rr.texto = redactar(Rr);
     Rr.avisos = avisosGenerales(Rr);
@@ -559,7 +584,7 @@
   }
 
   function avisosGenerales(Rr) {
-    var lista = [];
+    var lista = (Rr.alertasSmn || []).map(function (a) { return { t: 'ALERTA SMN: ' + (a.titulo || a.evento), n: 'mal' }; });
     Rr.dias.slice(0, 10).forEach(function (d) {
       d.avisos.forEach(function (a) { lista.push({ t: a.t + ' · ' + diaCorto(d.f), n: a.n }); });
     });
@@ -649,10 +674,11 @@
     sec.push({ titulo: 'Lluvias', lista: tl });
 
     // Riesgos
-    var rg = [];
+    var rg = (Rr.alertasSmn || []).map(function (a) { return 'ALERTA DEL SMN VIGENTE: ' + textoAlerta(a); });
     D.slice(0, 10).forEach(function (d) { d.avisos.forEach(function (a) { rg.push(cap(diaLargo(d.f)) + ': ' + a.t.toLowerCase() + (/ráfaga|viento/i.test(a.t) ? ' (' + num(d.rafaga) + ' km/h)' : a.t.indexOf('alor') >= 0 ? ' (' + num(d.tmax) + ' °C)' : a.t.indexOf('elada') >= 0 ? ' (mínima ' + num(d.tmin) + ' °C)' : a.t.indexOf('Lluvia') >= 0 ? ' (' + num(d.lluvia) + ' mm, hasta ' + num(d.rLl ? d.rLl[1] : d.lluvia) + ' mm)' : '') + '.'); }); });
-    if (!rg.length) rg.push('No se ven riesgos importantes (heladas, calor extremo, lluvias fuertes o viento) en los próximos 10 días.');
-    rg.push('Las tormentas fuertes y el granizo se definen a último momento: ante cualquier duda, mirar las alertas del SMN.');
+    if (!D.slice(0, 10).some(function (d) { return d.avisos.length; })) rg.push('Los modelos no muestran riesgos importantes (heladas, calor extremo, lluvias fuertes o viento) en los próximos 10 días.');
+    if (Rr.alertasSmn && !Rr.alertasSmn.length) rg.push('El SMN no tiene alertas vigentes para la zona (revisado ' + Rr.alertasRevisado + ').');
+    rg.push('Las tormentas fuertes y el granizo se definen a último momento: la página revisa las alertas del SMN cada 20 minutos mientras está abierta.');
     sec.push({ titulo: 'Riesgos', lista: rg });
 
     // Recomendaciones para el campo
@@ -718,8 +744,21 @@
     mostrar(R);
   }
 
+  function mostrarAlertas() {
+    var Rr = R, caja = $('alertas-smn');
+    if (!Rr || Rr.alertasSmn == null) { caja.innerHTML = ''; return; }
+    caja.innerHTML = Rr.alertasSmn.length ? Rr.alertasSmn.map(function (a) {
+      return '<div class="alerta-smn"><b>⚠ Alerta del SMN: ' + esc(a.titulo || a.evento) + '</b>' +
+        '<span>' + esc((a.zona ? a.zona + ' · ' : '') + (a.desde ? 'desde el ' + horaAlerta(a.desde) : '') + (a.hasta ? ' hasta el ' + horaAlerta(a.hasta) : '') + (a.nivel ? ' · severidad ' + (NIVEL[a.nivel.toLowerCase()] || a.nivel) : '')) + '</span>' +
+        (a.descripcion ? '<p>' + esc(a.descripcion) + '</p>' : '') + (a.instruccion ? '<p><i>' + esc(a.instruccion) + '</i></p>' : '') +
+        '<a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">Ver en el SMN</a></div>';
+    }).join('') : '<p class="sin-alertas">✓ Sin alertas del SMN para la zona · revisado ' + esc(Rr.alertasRevisado) + ' (se vuelve a revisar cada 20 minutos)</p>';
+    document.title = (Rr.alertasSmn.length ? '⚠ ' : '') + 'Pronóstico del clima · MORERO';
+  }
+
   function mostrar(Rr) {
     var S = Rr.res;
+    mostrarAlertas();
     // Indicadores
     var tiles = [
       { t: 'Lluvia próximos 7 días', v: num(S.ll7) + ' <small>mm</small>', n: S.nl7 != null ? 'Normal: ' + num(S.nl7) + ' mm' : '' },
