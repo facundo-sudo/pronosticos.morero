@@ -46,6 +46,7 @@
     <!-- Informe del climatólogo -->
     <section class="tarjeta tarjeta-destacada" id="sec-informe">
       <h2><span class="num">2</span> Pronóstico del climatólogo</h2>
+      <div id="alertas-smn" class="alertas-smn" aria-live="polite"></div>
       <div id="tiles" class="tiles"></div>
       <div id="avisos" class="avisos"></div>
       <div id="informe-texto" class="informe-texto"><p class="ayuda">Esperando los datos de los modelos…</p></div>
@@ -104,7 +105,7 @@
       <h2><span class="num">6</span> Lluvias: últimos 30 días, próximos 14 y lo normal</h2>
       <div id="contexto" class="tiles"></div>
       <div class="graficos">
-        <figure class="grafico"><figcaption>Lluvia acumulada desde hace 30 días (mm) — registrada/estimada y pronosticada, contra lo normal (1991-2020)</figcaption><div class="lienzo" id="g-acum-30"></div></figure>
+        <figure class="grafico"><figcaption>Lluvia acumulada desde hace 30 días (mm) — registrada/estimada y pronosticada, contra lo normal</figcaption><div class="lienzo" id="g-acum-30"></div></figure>
       </div>
       <h3>Lluvias medidas en el campo (pluviómetro)</h3>
       <p class="ayuda">Si cargás lo que midió tu pluviómetro, se usa en lugar de la estimación y sirve para ver qué modelo acierta más.</p>
@@ -124,7 +125,7 @@
     <section class="tarjeta" id="sec-fuentes">
       <h2><span class="num">7</span> Fuentes del pronóstico</h2>
       <h3>Modelos que se leen solos</h3>
-      <p class="ayuda">Son los modelos que usan los servicios meteorológicos del mundo. Se leen automáticamente (Open-Meteo, gratuito, sin clave). El peso indica cuánto cuenta cada uno en el consenso.</p>
+      <p class="ayuda">Son los modelos que usan los servicios meteorológicos del mundo, más el SMN y MET Norway. Se leen automáticamente, gratis y sin clave. El peso indica cuánto cuenta cada uno en el consenso.</p>
       <div id="lista-modelos" class="lista-fuentes"></div>
       <h3>Páginas que agregás vos</h3>
       <p class="ayuda">Las páginas web no dejan que otra página lea sus datos, así que se abre la página y se copian sus valores (o se sube un Excel). Entran en el consenso según la confianza que les pongas.</p>
@@ -143,7 +144,7 @@
     <!-- Aciertos -->
     <section class="tarjeta" id="sec-aciertos">
       <h2><span class="num">8</span> ¿Qué modelo acierta más en esta zona?</h2>
-      <p class="ayuda">Cada día que abrís la página se guarda lo que dijo cada modelo. Cuando esos días pasan, se compara con lo que ocurrió (tu pluviómetro si lo cargaste; si no, la estimación). Con 7 días o más comparados, el consenso le da más peso a los que aciertan más.</p>
+      <p class="ayuda">Cada día que abrís la página se guarda lo que dijo cada modelo. Cuando esos días pasan, se compara con lo que ocurrió (temperaturas medidas en la estación del SMN más cercana y tu pluviómetro si lo cargaste; lo que falte, con la estimación). Con 7 días o más comparados, el consenso le da más peso a los que aciertan más.</p>
       <div class="tabla-scroll"><table class="tabla" id="tabla-aciertos"></table></div>
     </section>
 
@@ -159,7 +160,7 @@
       <p class="ayuda" id="nube-estado-txt">Todo se guarda en este navegador. Con «Guardar en la nube» (correo y contraseña de MORERO) se copia a la nube y se ve igual en la PC y en el celular. «Bajar copia a mi PC» descarga un archivo con todo (lugares, páginas, lluvias e informes).</p>
     </section>
 
-    <p class="pie">Datos de modelos: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ECMWF, NOAA, DWD, Met Office, Environment Canada, Météo-France, JMA), licencia CC BY 4.0. Normales: reanálisis ERA5 1991-2020. Este informe se arma automáticamente: ante alertas, consultá siempre el <a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">SMN</a>.</p>
+    <p class="pie">Datos de modelos: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (ECMWF, NOAA, DWD, Met Office, Environment Canada, Météo-France, JMA), licencia CC BY 4.0; <a href="https://www.smn.gob.ar/" target="_blank" rel="noopener">SMN</a> (datos abiertos) y <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (CC BY 4.0). Normales: reanálisis ERA5 2006-2025. Este informe se arma automáticamente: ante alertas, consultá siempre el <a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">SMN</a>.</p>
   </main>
 
   <!-- Agregar / editar página -->

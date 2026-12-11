@@ -39,6 +39,15 @@
 .chip-cuidado { background: var(--cuidado-claro); border-color: var(--cuidado); color: #7a4f10; }
 .chip-ok { background: var(--ok-claro); border-color: var(--ok); color: #17683a; }
 
+/* Alertas oficiales del SMN */
+.alertas-smn { display: grid; gap: 8px; margin-bottom: 12px; }
+.alerta-smn { background: var(--mal-claro); border: 2px solid var(--bordo); border-radius: 8px; padding: 10px 12px; display: grid; gap: 4px; }
+.alerta-smn b { color: var(--bordo); font-size: 1.02rem; }
+.alerta-smn span { color: var(--gris); font-size: .88rem; }
+.alerta-smn p { margin: 0; font-size: .92rem; }
+.alerta-smn a { color: var(--bordo); font-weight: 600; font-size: .88rem; }
+.sin-alertas { margin: 0; color: #17683a; font-size: .88rem; font-weight: 600; }
+
 /* Texto del climatólogo */
 .informe-texto { line-height: 1.55; }
 .informe-texto h4 { margin: 14px 0 4px; color: var(--bordo); font-size: .98rem; }
@@ -123,3 +132,5 @@
   .tile { padding: 8px 10px; }
   .tabla { font-size: .84rem; }
 }
+.tiles > p { grid-column: 1 / -1; margin: 0; }
+.tiles > p a { color: var(--bordo); }
