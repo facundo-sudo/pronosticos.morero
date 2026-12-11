@@ -24,20 +24,27 @@
     { id: 'ukmo_seamless', nombre: 'UKMO', origen: 'Met Office, Reino Unido', peso: 1.1, desc: 'Muy bueno a corto y mediano plazo. Hasta 7 días.' },
     { id: 'gem_seamless', nombre: 'GEM', origen: 'Canadá', peso: 0.9, desc: 'Bueno; a veces exagera las lluvias. Hasta 10 días.' },
     { id: 'meteofrance_seamless', nombre: 'ARPEGE', origen: 'Météo-France', peso: 0.9, desc: 'Corto plazo. Hasta 4 días.' },
-    { id: 'jma_seamless', nombre: 'JMA', origen: 'Japón', peso: 0.8, desc: 'Sirve para comparar. Hasta 11 días.' }
+    { id: 'jma_seamless', nombre: 'JMA', origen: 'Japón', peso: 0.8, desc: 'Sirve para comparar. Hasta 11 días.' },
+    { id: 'smn', nombre: 'SMN', origen: 'Servicio Meteorológico Nacional', peso: 1.1, servidor: true, desc: 'Oficial de Argentina: pronóstico a 5 días de la estación más cercana, cuando el SMN lo publica. También trae las temperaturas medidas en esa estación para ver qué modelo acierta.' },
+    { id: 'metno', nombre: 'MET Norway', origen: 'Instituto Meteorológico de Noruega (Yr)', peso: 0.8, servidor: true, desc: 'Parte del modelo europeo con correcciones propias, así que cuenta un poco menos. Hasta 10 días.' }
   ];
   var PESO_CONFIANZA = { alta: 1.0, media: 0.6, baja: 0.3 };
 
+  // auto: ya se lee sola (no hace falta cargarla).
   var SUGERIDAS = [
-    { nombre: 'SMN (Servicio Meteorológico Nacional)', url: 'https://www.smn.gob.ar/', confianza: 'alta', nota: 'Oficial. Pronóstico a 7 días por localidad y, sobre todo, alertas y avisos de tormentas. Siempre mirar sus alertas.' },
+    { nombre: 'SMN (Servicio Meteorológico Nacional)', url: 'https://www.smn.gob.ar/', confianza: 'alta', auto: true, nota: 'Oficial. Ya se lee sola (pronóstico a 5 días cuando lo publica y temperaturas medidas). Mirar siempre sus alertas de tormentas.' },
+    { nombre: 'Windy', url: 'https://www.windy.com/-36.483/-62.836?-36.875,-62.836,8', confianza: 'alta', auto: true, nota: 'Excelente para ver en el mapa cómo llegan frentes y tormentas. Muestra ECMWF, GFS e ICON, que esta página ya lee solos: no hace falta cargar sus números.' },
     { nombre: 'Meteoblue', url: 'https://www.meteoblue.com/es/tiempo/semana', confianza: 'alta', nota: 'Combina muchos modelos y dice qué tan previsible es cada día. Muy confiable para cargar.' },
-    { nombre: 'Windy', url: 'https://www.windy.com/', confianza: 'alta', nota: 'Mapas para ver llegar frentes y tormentas. Muestra ECMWF, GFS e ICON, que esta página ya lee sola: no hace falta cargar sus números.' },
     { nombre: 'Bolsa de Cereales de Buenos Aires — Perspectiva agroclimática', url: 'https://www.bolsadecereales.com/', confianza: 'alta', nota: 'Informe semanal de climatólogos para la región pampeana. Ideal para la tendencia; no trae números día por día.' },
     { nombre: 'Bolsa de Comercio de Rosario — GEA', url: 'https://www.bcr.com.ar/es/mercados/gea', confianza: 'alta', nota: 'Clima y estado de los cultivos. Para la tendencia y el contexto.' },
     { nombre: 'INTA — SIGA (estaciones meteorológicas)', url: 'https://siga.inta.gob.ar/', confianza: 'alta', nota: 'Datos medidos en estaciones. No es un pronóstico: sirve para controlar lo que llovió de verdad.' },
-    { nombre: 'Meteored (tiempo.com)', url: 'https://www.meteored.com.ar/', confianza: 'media', nota: 'Usa el modelo europeo y lo presenta bien, pero redondea y no dice cuánto dudan los modelos.' },
-    { nombre: 'The Weather Channel (weather.com)', url: 'https://weather.com/es-AR', confianza: 'media', nota: 'Modelo propio de IBM, bueno a 3-5 días. Lo demás, solo como referencia.' },
+    { nombre: 'Windguru', url: 'https://www.windguru.cz', confianza: 'media', nota: 'Muy bueno para viento (pulverizaciones). Usa GFS e ICON, que ya se leen solos, más un modelo propio de alta resolución que no tiene acceso libre.' },
+    { nombre: 'Meteored', url: 'https://www.meteored.com.ar/tiempo-en_Tres+Lomas-America+Sur-Argentina-Provincia+de+Buenos+Aires--1-16347.html', confianza: 'media', nota: 'Usa el modelo europeo y lo presenta bien, pero redondea y no dice cuánto dudan los modelos. Su servicio de datos pide clave.' },
+    { nombre: 'The Weather Channel (weather.com)', url: 'https://weather.com/es-AR/ar/buenos-aires-province/city/tres-lomas/tenday', confianza: 'media', nota: 'Modelo propio de IBM, bueno a 3-5 días; los días siguientes, solo como referencia. Su servicio de datos pide clave.' },
+    { nombre: 'Weather Underground', url: 'https://www.wunderground.com/forecast/ar/tres-lomas', confianza: 'media', nota: 'Es de la misma empresa que weather.com y da el mismo pronóstico: alcanza con cargar uno de los dos.' },
+    { nombre: 'Infoclima', url: 'https://infoclima.com/pronosticos/argentina/buenos-aires/tres-lomas/extendido/', confianza: 'media', nota: 'Sitio argentino, útil para comparar. No informa con claridad de qué modelo sale cada día.' },
     { nombre: 'AccuWeather', url: 'https://www.accuweather.com/es/ar/argentina-weather', confianza: 'media', nota: 'Aceptable hasta 5 días. Su pronóstico a 45 o 90 días día por día NO es confiable: nadie puede pronosticar un día puntual a más de 15 días.' },
+    { nombre: 'Freemeteo', url: 'https://freemeteo.com.ar/eltiempo/tres-lomas/15dias/lista/?gid=3833773&language=spanishar&country=argentina', confianza: 'baja', nota: 'No dice de qué modelo sale y muestra 15 días con la misma seguridad. Si se carga, que cuente poco.' },
     { nombre: 'Apps del celular sin fuente o pronósticos día por día a más de 15 días', url: '', confianza: 'baja', nota: 'No recomendados: no dicen de qué modelo salen o prometen una precisión que no existe.' }
   ];
 
@@ -161,12 +168,39 @@
       return res;
     });
   }
-  // Normales 1991-2020 (reanálisis ERA5), por día del año con ventana de ±7 días. Se guardan para no bajarlas cada vez.
+  // SMN y MET Norway se leen con las funciones de la carpeta api/ (Vercel las hace funcionar solas).
+  function pedirSmn(l) {
+    return getJSON('api/smn?' + qs({ lat: l.lat, lon: l.lon })).then(function (j) {
+      if (j && j.pronostico) Object.keys(j.pronostico).forEach(function (f) { j.pronostico[f].rafaga = null; });
+      return j;
+    });
+  }
+  function pedirMetno(l) {
+    var hoy = hoyISO();
+    return getJSON('api/metno?' + qs({ lat: l.lat, lon: l.lon })).then(function (j) {
+      var o = {};
+      // El día de hoy viene incompleto (solo las horas que faltan): no se usa.
+      Object.keys(j.dias || {}).forEach(function (f) { if (f > hoy) o[f] = { tmax: j.dias[f].tmax, tmin: j.dias[f].tmin, lluvia: j.dias[f].lluvia, rafaga: null }; });
+      return o;
+    });
+  }
+  function textoSmn() {
+    var j = datos && datos.smn;
+    if (!j) return ' SMN: no disponible (solo funciona con la página publicada en Vercel).';
+    if (!j.estacion) return '';
+    var dias = Object.keys(j.medido || {}).sort(), ult = dias.length ? j.medido[dias[dias.length - 1]] : null;
+    return ' Estación del SMN más cercana: ' + j.estacion.nombre.toLowerCase().replace(/(^|\s)\S/g, function (x) { return x.toUpperCase(); }) + ' (' + j.estacion.km + ' km)' +
+      (ult && ult.tmax != null ? ', máxima medida el ' + fechaTxt(dias[dias.length - 1]).slice(0, 5) + ': ' + num(ult.tmax, 1) + ' °C' : '') + '.' +
+      (j.pronostico ? '' : ' ' + (j.avisoPronostico || 'Sin pronóstico del SMN hoy.'));
+  }
+
+  // Normales 2006-2025 (reanálisis ERA5), por día del año con ventana de ±7 días. Se bajan una sola vez por lugar y quedan guardadas
+  // (20 años y no 30 porque Open-Meteo cuenta cada 2 semanas de datos como un pedido y limita los pedidos por minuto).
   function pedirNormales(l) {
     var cache = leer(K.normales, {}), k = claveLugar(l);
-    if (cache[k] && cache[k].v === 1) return Promise.resolve(cache[k].dias);
+    if (cache[k] && cache[k].v === 2) return Promise.resolve(cache[k].dias);
     return getJSON('https://archive-api.open-meteo.com/v1/archive?' + qs({
-      latitude: l.lat, longitude: l.lon, timezone: TZ, start_date: '1991-01-01', end_date: '2020-12-31',
+      latitude: l.lat, longitude: l.lon, timezone: TZ, start_date: '2006-01-01', end_date: '2025-12-31',
       daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum'
     })).then(function (j) {
       var d = j.daily || {}, t = d.time || [], acc = {};
@@ -190,9 +224,10 @@
         }
         dias[md] = [r1(s[0] / s[3]), r1(s[1] / s[3]), Math.round(s[2] / s[3] * 100) / 100];
       });
+      Object.keys(cache).forEach(function (x) { if (!cache[x] || cache[x].v !== 2) delete cache[x]; });
       var claveLista = Object.keys(cache);
       if (claveLista.length >= 4) delete cache[claveLista[0]];
-      cache[k] = { v: 1, dias: dias };
+      cache[k] = { v: 2, dias: dias };
       escribir(K.normales, cache);
       return dias;
     });
@@ -212,11 +247,17 @@
     $('btn-actualizar').disabled = true;
     var nada = function () { return null; };
     var activos = MODELOS.filter(function (m) { return modeloActivo(m.id); });
+    var pedidoSmn = pedirSmn(l).catch(nada);
     Promise.all([
       pedirBase(l),
-      Promise.all(activos.map(function (m) { return pedirModelo(l, m).catch(nada); })),
+      Promise.all(activos.map(function (m) {
+        if (m.id === 'smn') return pedidoSmn.then(function (j) { return j && j.pronostico; });
+        if (m.id === 'metno') return pedirMetno(l).catch(nada);
+        return pedirModelo(l, m).catch(nada);
+      })),
       Promise.all([pedirEnsamble(l, 'ecmwf_ifs025').catch(nada), pedirEnsamble(l, 'gfs025').catch(nada)]),
-      pedirNormales(l).catch(nada)
+      pedirNormales(l).catch(nada),
+      pedidoSmn
     ]).then(function (res) {
       var modelos = {};
       activos.forEach(function (m, i) { if (res[1][i] && Object.keys(res[1][i]).length) modelos[m.id] = res[1][i]; });
@@ -228,13 +269,13 @@
           o.lluvia = o.lluvia.concat(e[f].lluvia); o.tmin = o.tmin.concat(e[f].tmin); o.tmax = o.tmax.concat(e[f].tmax);
         });
       });
-      datos = { lugar: l, base: res[0], modelos: modelos, ens: ens, normales: res[3], hoy: hoyISO(), leido: ahoraTxt() };
+      datos = { lugar: l, base: res[0], modelos: modelos, ens: ens, normales: res[3], smn: res[4], hoy: hoyISO(), leido: ahoraTxt() };
       guardarFoto();
       analizarYMostrar();
       var nm = Object.keys(modelos).length;
       est.innerHTML = 'Actualizado: <strong>' + esc(datos.leido) + '</strong> · ' + nm + ' modelo' + (nm === 1 ? '' : 's') +
         (Object.keys(ens).length ? ' + ensambles (' + ((ens[datos.hoy] || ens[Object.keys(ens)[0]]).lluvia.length) + ' corridas)' : '') +
-        (paginasConDatos().length ? ' + ' + paginasConDatos().length + ' página(s) cargada(s)' : '') + '.';
+        (paginasConDatos().length ? ' + ' + paginasConDatos().length + ' página(s) cargada(s)' : '') + '.' + textoSmn();
     }).catch(function (e) {
       est.className = 'estado error';
       est.textContent = 'No se pudieron leer los pronósticos (' + e.message + '). Revisá la conexión a internet y tocá «Actualizar pronóstico».';
@@ -282,6 +323,14 @@
     t.forEach(function (f, i) {
       if (f >= datos.hoy) return;
       obs[f] = { tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i], lluvia: d.precipitation_sum[i], medida: false };
+    });
+    // Temperaturas medidas en la estación del SMN (mejor que la estimación).
+    var med = (datos.smn && datos.smn.medido) || {};
+    Object.keys(med).forEach(function (f) {
+      if (f >= datos.hoy) return;
+      var o = obs[f] || (obs[f] = { tmax: null, tmin: null, lluvia: null, medida: false });
+      if (med[f].tmax != null) o.tmax = med[f].tmax;
+      if (med[f].tmin != null) o.tmin = med[f].tmin;
     });
     var reg = registrosLugar();
     Object.keys(reg).forEach(function (f) {
@@ -1104,7 +1153,7 @@
       SUGERIDAS.map(function (s, i) {
         var ya = cfg.paginas.some(function (p) { return p.nombre === s.nombre; });
         return '<tr><td class="izq">' + (s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.nombre) + '</a>' : esc(s.nombre)) + '</td><td>' + htmlConf(s.confianza) + '</td><td class="izq">' + esc(s.nota) + '</td><td>' +
-          (s.url && s.confianza !== 'baja' ? (ya ? '<small>Agregada</small>' : '<button type="button" class="boton boton-chico" data-sugerida="' + i + '">Agregar</button>') : '') + '</td></tr>';
+          (s.auto ? '<small>Se lee sola</small>' : s.url ? (ya ? '<small>Agregada</small>' : '<button type="button" class="boton boton-chico" data-sugerida="' + i + '">Agregar</button>') : '') + '</td></tr>';
       }).join('') + '</tbody>';
   }
 
@@ -1451,7 +1500,7 @@
         (Rr.comp.some(function (c) { return c.tipo === 'pagina'; }) ? ' y las páginas ' + Rr.comp.filter(function (c) { return c.tipo === 'pagina'; }).map(function (c) { return c.nombre; }).join(', ') : '') +
         '. Las temperaturas son el promedio ponderado de las fuentes (el ECMWF y los modelos que más aciertan en la zona pesan más); la lluvia es la mediana ponderada, ' +
         'y la probabilidad combina cuántas fuentes dan lluvia con ' + (Rr.hayEns ? Rr.nEns + ' corridas de ensamble (ECMWF y GFS)' : 'el acuerdo entre modelos') + '. ' +
-        'Las normales son 1991-2020 (ERA5). Datos: Open-Meteo (CC BY 4.0). Ante alertas, consultar siempre al SMN.');
+        'Las normales son el promedio 2006-2025 (ERA5). Datos: Open-Meteo (CC BY 4.0). Ante alertas, consultar siempre al SMN.');
 
       // Pie en todas las hojas
       var tot = doc.internal.getNumberOfPages();

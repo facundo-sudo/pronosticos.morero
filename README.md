@@ -21,7 +21,7 @@ Importar este repositorio en Vercel y aceptar. No hay que configurar nada: es un
 ## De dónde salen los datos
 
 - Modelos ECMWF (Europa), GFS (EE.UU.), ICON (Alemania), UKMO (Reino Unido), GEM (Canadá), ARPEGE (Francia) y JMA (Japón), más 82 corridas de ensamble (ECMWF y GFS) para la probabilidad de lluvia, a través de [Open-Meteo](https://open-meteo.com/) (gratuito, sin clave, licencia CC BY 4.0).
-- Normales 1991-2020 del reanálisis ERA5.
+- Normales 2006-2025 del reanálisis ERA5.
 - Consenso: temperaturas = promedio ponderado; lluvia = mediana ponderada; probabilidad = acuerdo entre modelos combinado con los ensambles.
 
 ## Guardado
