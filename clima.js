@@ -1307,15 +1307,138 @@
     paginaValores = p;
     var vals = manualLugar()[id] || {}, hoy = hoyISO();
     $('dlg-valores-titulo').textContent = 'Valores de ' + p.nombre + ' para ' + lugar().nombre;
-    $('dlg-valores-ayuda').innerHTML = (p.url ? 'Abrí <a href="' + esc(p.url) + '" target="_blank" rel="noopener">la página</a> y ' : '') + 'copiá lo que dice para cada día. Podés dejar casillas vacías.';
+    $('dlg-valores-ayuda').innerHTML = (p.url ? 'Abrí <a href="' + esc(p.url) + '" target="_blank" rel="noopener">la página</a> y ' : '') + 'copiá lo que dice para cada día, o leé una captura de pantalla. Podés dejar casillas vacías.';
     var h = '<thead><tr><th>Día</th><th>Mín °C</th><th>Máx °C</th><th>Lluvia mm</th><th>Prob. %</th></tr></thead><tbody>';
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < 15; i++) {
       var f = sumarDias(hoy, i), v = vals[f] || {};
       var inp = function (campo) { return '<td><input type="number" step="0.1" inputmode="decimal" data-f="' + f + '" data-c="' + campo + '" value="' + (v[campo] == null ? '' : v[campo]) + '"></td>'; };
       h += '<tr><td>' + esc(cap(diaCorto(f))) + '</td>' + inp('tmin') + inp('tmax') + inp('lluvia') + inp('prob') + '</tr>';
     }
     $('tabla-valores').innerHTML = h + '</tbody>';
+    $('captura-estado').textContent = ''; $('captura-estado').className = 'captura-estado';
+    $('captura-ver').hidden = true;
+    if (capturaUrl) { URL.revokeObjectURL(capturaUrl); capturaUrl = null; }
     $('dlg-valores').showModal();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Leer una captura de pantalla (todo en el navegador, la imagen no se sube)
+  // ---------------------------------------------------------------------------
+  var capturaUrl = null, lectorOcr = null, leyendoCaptura = false;
+  function estadoCaptura(t, error) {
+    var e = $('captura-estado'); e.textContent = t; e.className = 'captura-estado' + (error ? ' error' : '');
+  }
+  function cargarScript(src) {
+    return new Promise(function (ok, mal) {
+      var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { mal(new Error('No se pudo cargar ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+  function prepararOcr(progreso) {
+    if (lectorOcr) return lectorOcr;
+    var base = new URL('vendor/ocr/', location.href).href;
+    var simd = false;
+    try { simd = WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch (e) {}
+    lectorOcr = (window.Tesseract ? Promise.resolve() : cargarScript(base + 'tesseract.min.js')).then(function () {
+      return Tesseract.createWorker('spa', 1, {
+        workerPath: base + 'worker.min.js',
+        corePath: base + (simd ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js'),
+        langPath: base, gzip: true, workerBlobURL: false,
+        logger: function (m) { if (progreso) progreso(m); }
+      });
+    });
+    lectorOcr.catch(function () { lectorOcr = null; });
+    return lectorOcr;
+  }
+  // Agranda la imagen (bicúbica, más nítida que la del navegador) y la pasa a grises:
+  // el lector anda mucho mejor con letra grande y bien definida.
+  function prepararImagen(img) {
+    var movil = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    var tope = movil ? 16e6 : 30e6;
+    var w = img.naturalWidth, h = img.naturalHeight;
+    var esc = Math.max(1, Math.min(3, Math.sqrt(tope / (w * h))));
+    var W = Math.round(w * esc), H = Math.round(h * esc);
+    var c0 = document.createElement('canvas'); c0.width = w; c0.height = h;
+    var x0 = c0.getContext('2d'); x0.drawImage(img, 0, 0);
+    var px = x0.getImageData(0, 0, w, h).data, g = new Float32Array(w * h), i, j, k;
+    for (i = 0, j = 0; j < g.length; i += 4, j++) g[j] = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    // pesos bicúbicos (Catmull-Rom) para cada columna/fila de destino
+    function pesos(n, N) {
+      var idx = new Int32Array(N * 4), wt = new Float32Array(N * 4), s = n / N;
+      for (var d = 0; d < N; d++) {
+        var u = (d + 0.5) * s - 0.5, b = Math.floor(u), t = u - b;
+        var t2 = t * t, t3 = t2 * t;
+        var ws = [(-t3 + 2 * t2 - t) / 2, (3 * t3 - 5 * t2 + 2) / 2, (-3 * t3 + 4 * t2 + t) / 2, (t3 - t2) / 2];
+        for (var m = 0; m < 4; m++) { idx[d * 4 + m] = Math.min(n - 1, Math.max(0, b - 1 + m)); wt[d * 4 + m] = ws[m]; }
+      }
+      return { i: idx, w: wt };
+    }
+    var ph = pesos(w, W), pv = pesos(h, H);
+    var tmp = new Float32Array(W * h), r, o;
+    for (r = 0; r < h; r++) {
+      o = r * w;
+      for (k = 0; k < W; k++) {
+        var q = k * 4;
+        tmp[r * W + k] = g[o + ph.i[q]] * ph.w[q] + g[o + ph.i[q + 1]] * ph.w[q + 1] + g[o + ph.i[q + 2]] * ph.w[q + 2] + g[o + ph.i[q + 3]] * ph.w[q + 3];
+      }
+    }
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d'), out = x.createImageData(W, H), d = out.data;
+    var min = 255, max = 0, v;
+    for (j = 0; j < g.length; j++) { if (g[j] < min) min = g[j]; if (g[j] > max) max = g[j]; }
+    var f = max > min ? 255 / (max - min) : 1;
+    for (r = 0; r < H; r++) {
+      var q2 = r * 4, a0 = pv.i[q2] * W, a1 = pv.i[q2 + 1] * W, a2 = pv.i[q2 + 2] * W, a3 = pv.i[q2 + 3] * W;
+      var w0 = pv.w[q2], w1 = pv.w[q2 + 1], w2 = pv.w[q2 + 2], w3 = pv.w[q2 + 3];
+      for (k = 0; k < W; k++) {
+        v = (tmp[a0 + k] * w0 + tmp[a1 + k] * w1 + tmp[a2 + k] * w2 + tmp[a3 + k] * w3 - min) * f;
+        i = (r * W + k) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+      }
+    }
+    x.putImageData(out, 0, 0);
+    return c;
+  }
+  function leerCaptura(archivo) {
+    if (!archivo || !/^image\//.test(archivo.type)) { estadoCaptura('Eso no es una imagen. Elegí una captura de pantalla (PNG o JPG).', true); return; }
+    if (leyendoCaptura) return;
+    leyendoCaptura = true;
+    if (capturaUrl) URL.revokeObjectURL(capturaUrl);
+    capturaUrl = URL.createObjectURL(archivo);
+    $('captura-img').src = capturaUrl; $('captura-ver').hidden = false;
+    estadoCaptura('Preparando el lector… (la primera vez tarda un poco más)');
+    var img = new Image();
+    new Promise(function (ok, mal) { img.onload = ok; img.onerror = function () { mal(new Error('No se pudo abrir la imagen')); }; img.src = capturaUrl; })
+      .then(function () {
+        return prepararOcr(function (m) {
+          if (m.status === 'recognizing text') estadoCaptura('Leyendo la captura… ' + Math.round(m.progress * 100) + '%');
+          else if (/load|initializ/.test(m.status)) estadoCaptura('Preparando el lector… ' + (m.progress ? Math.round(m.progress * 100) + '%' : ''));
+        });
+      })
+      .then(function (w) { estadoCaptura('Leyendo la captura…'); return w.recognize(prepararImagen(img), {}, { blocks: true, text: false }); })
+      .then(function (r) {
+        var palabras = [];
+        (r.data.blocks || []).forEach(function (b) { b.paragraphs.forEach(function (pa) { pa.lines.forEach(function (l) { l.words.forEach(function (w) { palabras.push(w); }); }); }); });
+        if (window.DEBUG_CAPTURA) window.DEBUG_CAPTURA = palabras.map(function (w) { return [w.text, w.bbox.x0, w.bbox.y0, w.bbox.x1, w.bbox.y1]; });
+        var p = paginaValores || {};
+        var res = LectorCapturas.leer(palabras, { hoy: hoyISO(), sitio: LectorCapturas.sitioDe((p.url || '') + ' ' + (p.nombre || '')) });
+        var n = 0, celdas = 0;
+        $('tabla-valores').querySelectorAll('input').forEach(function (inp) { inp.classList.remove('leido'); });
+        Object.keys(res.dias).forEach(function (f) {
+          var d = res.dias[f], usado = false;
+          ['tmin', 'tmax', 'lluvia', 'prob'].forEach(function (c) {
+            if (d[c] == null) return;
+            var inp = $('tabla-valores').querySelector('input[data-f="' + f + '"][data-c="' + c + '"]');
+            if (!inp) return;
+            inp.value = d[c]; inp.classList.add('leido'); usado = true; celdas++;
+          });
+          if (usado) n++;
+        });
+        var aviso = res.avisos.join(' ');
+        if (!n) estadoCaptura(aviso || 'No pude leer valores de esta captura. Podés copiarlos a mano.', true);
+        else estadoCaptura('Leí ' + n + (n === 1 ? ' día' : ' días') + (res.fahrenheit ? ' (pasé los °F a °C)' : '') + '. Los casilleros amarillos los completó el lector: compará con la captura antes de guardar, porque se puede equivocar con algún número. ' + aviso);
+      })
+      .catch(function (e) { estadoCaptura('No se pudo leer la captura: ' + e.message + '. Probá de nuevo o copiá los valores a mano.', true); })
+      .then(function () { leyendoCaptura = false; });
   }
   function guardarValores() {
     var man = manualLugar(), o = man[paginaValores.id] || {}, hoy = hoyISO();
@@ -1793,6 +1916,17 @@
       guardarCfg(); mostrarFuentes(); analizarYMostrar();
     });
     $('form-valores').addEventListener('submit', guardarValores);
+    $('archivo-captura').addEventListener('change', function () { if (this.files[0]) leerCaptura(this.files[0]); this.value = ''; });
+    document.addEventListener('paste', function (e) {
+      if (!$('dlg-valores').open || !e.clipboardData) return;
+      var it = Array.prototype.filter.call(e.clipboardData.items || [], function (i) { return /^image\//.test(i.type); })[0];
+      if (it) { e.preventDefault(); leerCaptura(it.getAsFile()); }
+    });
+    var zona = $('captura-zona');
+    zona.addEventListener('dragover', function (e) { e.preventDefault(); zona.classList.add('arrastrando'); });
+    zona.addEventListener('dragleave', function () { zona.classList.remove('arrastrando'); });
+    zona.addEventListener('drop', function (e) { e.preventDefault(); zona.classList.remove('arrastrando'); if (e.dataTransfer.files[0]) leerCaptura(e.dataTransfer.files[0]); });
+    $('tabla-valores').addEventListener('input', function (e) { if (e.target.classList) e.target.classList.remove('leido'); });
     $('btn-valores-borrar').addEventListener('click', function () { $('tabla-valores').querySelectorAll('input').forEach(function (i) { i.value = ''; }); });
     document.querySelectorAll('[data-cerrar]').forEach(function (b) { b.addEventListener('click', function () { b.closest('dialog').close(); }); });
 

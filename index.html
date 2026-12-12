@@ -188,7 +188,15 @@
     <form method="dialog" id="form-valores">
       <h3 id="dlg-valores-titulo">Cargar valores</h3>
       <p class="ayuda" id="dlg-valores-ayuda"></p>
+      <div class="captura" id="captura-zona">
+        <p><b>¿Tenés una captura de pantalla de la página?</b> Elegila o pegala acá (Ctrl+V) y se completa la tabla sola. La imagen no se sube a ningún lado.</p>
+        <div class="botones">
+          <label class="boton">Leer una captura<input type="file" id="archivo-captura" accept="image/*" hidden></label>
+        </div>
+        <p class="captura-estado" id="captura-estado" role="status"></p>
+      </div>
       <div class="tabla-scroll"><table class="tabla tabla-valores" id="tabla-valores"></table></div>
+      <details class="captura-ver" id="captura-ver" hidden open><summary>Ver la captura para comparar</summary><img id="captura-img" alt="Captura de pantalla leída"></details>
       <div class="botones">
         <button type="button" class="boton" data-cerrar>Cancelar</button>
         <button type="button" class="boton" id="btn-valores-borrar">Borrar todo</button>
@@ -205,6 +213,7 @@
   <script src="vendor/xlsx.full.min.js"></script>
   <script src="vendor/jspdf.umd.min.js"></script>
   <script src="vendor/jspdf.plugin.autotable.min.js"></script>
+  <script src="lector-capturas.js"></script>
   <script src="clima.js"></script>
 </body>
 </html>

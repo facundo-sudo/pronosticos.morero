@@ -119,6 +119,16 @@
 .lista-chica .item .botones { gap: 4px; }
 
 .tabla-valores input { width: 72px; padding: 6px; text-align: right; }
+.tabla-valores input.leido { background: #fff6d6; border-color: #d9b44a; }
+.captura { border: 1px dashed var(--gris); border-radius: 8px; padding: 10px 12px; background: #fafafa; }
+.captura.arrastrando { border-color: var(--bordo); background: var(--bordo-claro); }
+.captura p { margin: 0 0 8px; }
+.captura .botones { justify-content: flex-start; }
+.captura-estado { margin: 8px 0 0 !important; color: var(--gris); font-size: .9rem; }
+.captura-estado:empty { display: none; }
+.captura-estado.error { color: var(--bordo); }
+.captura-ver summary { cursor: pointer; font-weight: 600; color: var(--bordo); }
+.captura-ver img { display: block; max-width: 100%; margin-top: 8px; border: 1px solid var(--gris-claro); border-radius: 6px; }
 
 .pie { color: var(--gris); font-size: .8rem; text-align: center; margin: 4px 0 70px; }
 .pie a { color: var(--bordo); }
