@@ -364,7 +364,33 @@
     return res;
   }
 
-  var api = { leer: leer, sitioDe: sitioDe };
+  // De qué página es la captura: se busca la dirección escrita en la barra del navegador
+  // (los nombres sueltos no sirven, porque suelen aparecer también en la barra de favoritos).
+  var DOMINIOS = [
+    [/wunderground\.com/, 'wunderground'], [/accuweather\.com/, 'accuweather'], [/meteored\.(com|ar|mx|cl)/, 'meteored'],
+    [/tiempo\.com/, 'meteored'], [/freemeteo\.com/, 'freemeteo'], [/weather\.com/, 'weather.com'], [/windguru\.(cz|net)/, 'windguru'],
+    [/infoclima\.com/, 'infoclima'], [/windy\.com/, 'windy'], [/meteoblue\.com/, 'meteoblue'], [/yr\.no/, 'yr'], [/smn\.gob\.ar/, 'smn']
+  ];
+  function detectarSitio(palabras) {
+    var mejor = null;
+    palabras.forEach(function (w) {
+      var t = String(w.text != null ? w.text : w[0]).toLowerCase(), y = w.bbox ? w.bbox.y0 : w[2];
+      for (var i = 0; i < DOMINIOS.length; i++) {
+        if (DOMINIOS[i][0].test(t)) { if (!mejor || y < mejor.y) mejor = { sitio: DOMINIOS[i][1], y: y }; break; }
+      }
+    });
+    if (mejor) return mejor.sitio;
+    // Sin dirección visible (por ejemplo, captura del celular): el nombre que más se repite,
+    // si aparece al menos dos veces (la barra de favoritos lo muestra una sola vez).
+    var marcas = { wunderground: /wunderground|underground/, accuweather: /accuweather/, meteored: /meteored/, freemeteo: /freemeteo/,
+      'weather.com': /weather\s*channel|weather\.com/, windguru: /windguru/, infoclima: /infoclima/ };
+    var texto = palabras.map(function (w) { return String(w.text != null ? w.text : w[0]).toLowerCase(); }).join(' ');
+    var cuenta = Object.keys(marcas).map(function (k) { return [k, (texto.match(new RegExp(marcas[k].source, 'g')) || []).length]; })
+      .sort(function (a, b) { return b[1] - a[1]; });
+    return cuenta[0][1] >= 2 && cuenta[0][1] > cuenta[1][1] ? cuenta[0][0] : '';
+  }
+
+  var api = { leer: leer, sitioDe: sitioDe, detectarSitio: detectarSitio };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.LectorCapturas = api;
 })(this);

@@ -129,7 +129,14 @@
       <p class="ayuda">Son los modelos que usan los servicios meteorológicos del mundo, más el SMN y MET Norway. Se leen automáticamente, gratis y sin clave. El peso indica cuánto cuenta cada uno en el consenso.</p>
       <div id="lista-modelos" class="lista-fuentes"></div>
       <h3>Páginas que agregás vos</h3>
-      <p class="ayuda">Las páginas web no dejan que otra página lea sus datos, así que se abre la página y se copian sus valores (o se sube un Excel). Entran en el consenso según la confianza que les pongas.</p>
+      <p class="ayuda">Las páginas web no dejan que otra página lea sus datos, así que se cargan con una captura de pantalla, copiando sus valores o con un Excel. Entran en el consenso según la confianza que les pongas.</p>
+      <div class="captura" id="capturas-zona">
+        <p><b>Cargar capturas de pantalla.</b> Sacale una captura a la lista de días de cada página (Meteored, Freemeteo, weather.com, Weather Underground, AccuWeather…) y elegilas todas juntas, arrastralas acá o pegalas con Ctrl+V. La página reconoce de qué sitio es cada una, lee los números y te los muestra para revisar antes de guardarlos. Las imágenes no se suben a ningún lado.</p>
+        <div class="botones">
+          <label class="boton boton-primario">Cargar capturas de pantalla<input type="file" id="archivo-capturas" accept="image/*" multiple hidden></label>
+        </div>
+        <p class="captura-estado" id="capturas-estado" role="status"></p>
+      </div>
       <div id="lista-paginas" class="lista-fuentes"></div>
       <div class="botones">
         <button type="button" class="boton" id="btn-agregar-pagina">Agregar una página</button>
@@ -202,6 +209,20 @@
         <button type="button" class="boton" data-cerrar>Cancelar</button>
         <button type="button" class="boton" id="btn-valores-borrar">Borrar todo</button>
         <button type="submit" class="boton boton-primario">Guardar valores</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Elegir la página de una captura que no se reconoció -->
+  <dialog id="dlg-elegir" class="dialogo">
+    <form method="dialog" id="form-elegir">
+      <h3>¿De qué página es esta captura?</h3>
+      <p class="ayuda">No encontré la dirección de la página en la imagen. Elegí a cuál corresponde.</p>
+      <img id="elegir-img" class="elegir-img" alt="Captura de pantalla">
+      <label>Página <select id="elegir-pagina"></select></label>
+      <div class="botones">
+        <button type="submit" class="boton" value="saltar">Saltear</button>
+        <button type="submit" class="boton boton-primario" value="ok">Seguir</button>
       </div>
     </form>
   </dialog>

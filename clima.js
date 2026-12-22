@@ -1486,47 +1486,128 @@
     x.putImageData(out, 0, 0);
     return c;
   }
-  function leerCaptura(archivo) {
-    if (!archivo || !/^image\//.test(archivo.type)) { estadoCaptura('Eso no es una imagen. Elegí una captura de pantalla (PNG o JPG).', true); return; }
-    if (leyendoCaptura) return;
-    leyendoCaptura = true;
-    if (capturaUrl) URL.revokeObjectURL(capturaUrl);
-    capturaUrl = URL.createObjectURL(archivo);
-    $('captura-img').src = capturaUrl; $('captura-ver').hidden = false;
-    estadoCaptura('Preparando el lector… (la primera vez tarda un poco más)');
+  // Lee el texto de una imagen y devuelve las palabras con su posición.
+  function reconocer(url, aviso) {
     var img = new Image();
-    new Promise(function (ok, mal) { img.onload = ok; img.onerror = function () { mal(new Error('No se pudo abrir la imagen')); }; img.src = capturaUrl; })
+    return new Promise(function (ok, mal) { img.onload = ok; img.onerror = function () { mal(new Error('No se pudo abrir la imagen')); }; img.src = url; })
       .then(function () {
         return prepararOcr(function (m) {
-          if (m.status === 'recognizing text') estadoCaptura('Leyendo la captura… ' + Math.round(m.progress * 100) + '%');
-          else if (/load|initializ/.test(m.status)) estadoCaptura('Preparando el lector… ' + (m.progress ? Math.round(m.progress * 100) + '%' : ''));
+          if (m.status === 'recognizing text') aviso('Leyendo la captura… ' + Math.round(m.progress * 100) + '%');
+          else if (/load|initializ/.test(m.status)) aviso('Preparando el lector… ' + (m.progress ? Math.round(m.progress * 100) + '%' : ''));
         });
       })
-      .then(function (w) { estadoCaptura('Leyendo la captura…'); return w.recognize(prepararImagen(img), {}, { blocks: true, text: false }); })
+      .then(function (w) { aviso('Leyendo la captura…'); return w.recognize(prepararImagen(img), {}, { blocks: true, text: false }); })
       .then(function (r) {
         var palabras = [];
         (r.data.blocks || []).forEach(function (b) { b.paragraphs.forEach(function (pa) { pa.lines.forEach(function (l) { l.words.forEach(function (w) { palabras.push(w); }); }); }); });
         if (window.DEBUG_CAPTURA) window.DEBUG_CAPTURA = palabras.map(function (w) { return [w.text, w.bbox.x0, w.bbox.y0, w.bbox.x1, w.bbox.y1]; });
-        var p = paginaValores || {};
-        var res = LectorCapturas.leer(palabras, { hoy: hoyISO(), sitio: LectorCapturas.sitioDe((p.url || '') + ' ' + (p.nombre || '')) });
-        var n = 0, celdas = 0;
-        $('tabla-valores').querySelectorAll('input').forEach(function (inp) { inp.classList.remove('leido'); });
-        Object.keys(res.dias).forEach(function (f) {
-          var d = res.dias[f], usado = false;
-          ['tmin', 'tmax', 'lluvia', 'prob'].forEach(function (c) {
-            if (d[c] == null) return;
-            var inp = $('tabla-valores').querySelector('input[data-f="' + f + '"][data-c="' + c + '"]');
-            if (!inp) return;
-            inp.value = d[c]; inp.classList.add('leido'); usado = true; celdas++;
-          });
-          if (usado) n++;
-        });
-        var aviso = res.avisos.join(' ');
-        if (!n) estadoCaptura(aviso || 'No pude leer valores de esta captura. Podés copiarlos a mano.', true);
-        else estadoCaptura('Leí ' + n + (n === 1 ? ' día' : ' días') + (res.fahrenheit ? ' (pasé los °F a °C)' : '') + '. Los casilleros amarillos los completó el lector: compará con la captura antes de guardar, porque se puede equivocar con algún número. ' + aviso);
-      })
+        return palabras;
+      });
+  }
+  // Pasa lo leído a la tabla de «Cargar valores» (casilleros en amarillo para revisar).
+  function aplicarLectura(palabras) {
+    var p = paginaValores || {};
+    var sitio = LectorCapturas.sitioDe((p.url || '') + ' ' + (p.nombre || '')) || LectorCapturas.detectarSitio(palabras);
+    var res = LectorCapturas.leer(palabras, { hoy: hoyISO(), sitio: sitio });
+    var n = 0;
+    $('tabla-valores').querySelectorAll('input').forEach(function (inp) { inp.classList.remove('leido'); });
+    Object.keys(res.dias).forEach(function (f) {
+      var d = res.dias[f], usado = false;
+      ['tmin', 'tmax', 'lluvia', 'prob'].forEach(function (c) {
+        if (d[c] == null) return;
+        var inp = $('tabla-valores').querySelector('input[data-f="' + f + '"][data-c="' + c + '"]');
+        if (!inp) return;
+        inp.value = d[c]; inp.classList.add('leido'); usado = true;
+      });
+      if (usado) n++;
+    });
+    var aviso = res.avisos.join(' ');
+    if (!n) estadoCaptura(aviso || 'No pude leer valores de esta captura. Podés copiarlos a mano.', true);
+    else estadoCaptura('Leí ' + n + (n === 1 ? ' día' : ' días') + (res.fahrenheit ? ' (pasé los °F a °C)' : '') + '. Los casilleros amarillos los completó el lector: compará con la captura antes de guardar, porque se puede equivocar con algún número. ' + aviso);
+    return n;
+  }
+  function mostrarCapturaEnDialogo(url) {
+    if (capturaUrl && capturaUrl !== url) URL.revokeObjectURL(capturaUrl);
+    capturaUrl = url;
+    $('captura-img').src = url; $('captura-ver').hidden = false;
+  }
+  // Captura elegida dentro de «Cargar valores» de una página
+  function leerCaptura(archivo) {
+    if (!archivo || !/^image\//.test(archivo.type)) { estadoCaptura('Eso no es una imagen. Elegí una captura de pantalla (PNG o JPG).', true); return; }
+    if (leyendoCaptura) return;
+    leyendoCaptura = true;
+    var url = URL.createObjectURL(archivo);
+    mostrarCapturaEnDialogo(url);
+    estadoCaptura('Preparando el lector… (la primera vez tarda un poco más)');
+    reconocer(url, estadoCaptura)
+      .then(aplicarLectura)
       .catch(function (e) { estadoCaptura('No se pudo leer la captura: ' + e.message + '. Probá de nuevo o copiá los valores a mano.', true); })
       .then(function () { leyendoCaptura = false; });
+  }
+
+  // Varias capturas a la vez desde «Fuentes»: se reconoce de qué página es cada una
+  // y se abre su «Cargar valores» ya completo para revisar y guardar.
+  var colaCapturas = [], enCola = null;
+  function estadoCola(t, error) {
+    var e = $('capturas-estado'); e.textContent = t; e.className = 'captura-estado' + (error ? ' error' : '');
+  }
+  function cargarCapturas(archivos) {
+    var imgs = Array.prototype.filter.call(archivos || [], function (f) { return /^image\//.test(f.type); });
+    if (!imgs.length) { estadoCola('Elegí imágenes (capturas de pantalla en PNG o JPG).', true); return; }
+    colaCapturas = colaCapturas.concat(imgs);
+    if (!enCola) siguienteCaptura();
+  }
+  function paginaDeSitio(sitio) {
+    if (!sitio) return null;
+    var p = cfg.paginas.filter(function (x) { return LectorCapturas.sitioDe((x.url || '') + ' ' + x.nombre) === sitio; })[0];
+    if (p) return p;
+    var s = SUGERIDAS.filter(function (x) { return !x.auto && x.url && LectorCapturas.sitioDe(x.url + ' ' + x.nombre) === sitio; })[0];
+    if (!s) return null;
+    p = { id: uid(), nombre: s.nombre, url: s.url, confianza: s.confianza, activa: true };
+    cfg.paginas.push(p); guardarCfg(); mostrarFuentes();
+    return p;
+  }
+  function siguienteCaptura() {
+    var archivo = colaCapturas.shift();
+    if (!archivo) { enCola = null; return; }
+    var resto = colaCapturas.length;
+    var url = URL.createObjectURL(archivo);
+    enCola = { url: url };
+    var aviso = function (t) { estadoCola(t + (resto ? ' (quedan ' + resto + ' más)' : '')); };
+    aviso('Preparando el lector… (la primera vez tarda un poco más)');
+    reconocer(url, aviso).then(function (palabras) {
+      enCola.palabras = palabras;
+      var sitio = LectorCapturas.detectarSitio(palabras);
+      if (sitio === 'smn' || sitio === 'yr' || sitio === 'windy') {
+        estadoCola('Esa captura es de ' + ({ smn: 'el SMN', yr: 'Yr (MET Norway)', windy: 'Windy' })[sitio] + ', que la página ya lee sola: no hace falta cargarla.');
+        URL.revokeObjectURL(url); return siguienteCaptura();
+      }
+      if (sitio === 'windguru') {
+        estadoCola('Windguru muestra el pronóstico hora por hora: no se puede leer de una captura.', true);
+        URL.revokeObjectURL(url); return siguienteCaptura();
+      }
+      var p = paginaDeSitio(sitio);
+      if (p) return abrirConCaptura(p);
+      // No se reconoció: preguntar de qué página es
+      $('elegir-img').src = url;
+      var nuevas = SUGERIDAS.map(function (x, i) { return [x, i]; }).filter(function (a) { return !a[0].auto && a[0].url && !cfg.paginas.some(function (p) { return p.nombre === a[0].nombre; }); });
+      $('elegir-pagina').innerHTML = '<option value="">Elegí la página…</option>' +
+        (cfg.paginas.length ? '<optgroup label="Tus páginas">' + cfg.paginas.map(function (x) { return '<option value="' + esc(x.id) + '">' + esc(x.nombre) + '</option>'; }).join('') + '</optgroup>' : '') +
+        (nuevas.length ? '<optgroup label="Agregar otra">' + nuevas.map(function (a) { return '<option value="s:' + a[1] + '">' + esc(a[0].nombre) + '</option>'; }).join('') + '</optgroup>' : '');
+      estadoCola('No reconocí de qué página es: elegila en la ventana.');
+      $('dlg-elegir').returnValue = '';
+      $('dlg-elegir').showModal();
+    }).catch(function (e) {
+      estadoCola('No se pudo leer una captura: ' + e.message + '.', true);
+      URL.revokeObjectURL(url); siguienteCaptura();
+    });
+  }
+  function abrirConCaptura(p) {
+    abrirValores(p.id);
+    mostrarCapturaEnDialogo(enCola.url);
+    enCola.abierta = true;
+    var n = aplicarLectura(enCola.palabras);
+    estadoCola(n ? 'Captura de ' + p.nombre + ' leída: revisá los valores y tocá «Guardar valores».' : 'No pude leer valores de la captura de ' + p.nombre + '.', !n);
   }
   function guardarValores() {
     var man = manualLugar(), o = man[paginaValores.id] || {}, hoy = hoyISO();
@@ -2068,10 +2149,32 @@
     $('form-valores').addEventListener('submit', guardarValores);
     $('archivo-captura').addEventListener('change', function () { if (this.files[0]) leerCaptura(this.files[0]); this.value = ''; });
     document.addEventListener('paste', function (e) {
-      if (!$('dlg-valores').open || !e.clipboardData) return;
+      if (!e.clipboardData || $('dlg-elegir').open) return;
       var it = Array.prototype.filter.call(e.clipboardData.items || [], function (i) { return /^image\//.test(i.type); })[0];
-      if (it) { e.preventDefault(); leerCaptura(it.getAsFile()); }
+      if (!it) return;
+      e.preventDefault();
+      if ($('dlg-valores').open) leerCaptura(it.getAsFile());
+      else if (!document.querySelector('dialog[open]')) { $('capturas-zona').scrollIntoView({ behavior: 'smooth', block: 'center' }); cargarCapturas([it.getAsFile()]); }
     });
+    $('archivo-capturas').addEventListener('change', function () { cargarCapturas(this.files); this.value = ''; });
+    $('dlg-valores').addEventListener('close', function () {
+      if (enCola && enCola.abierta) { capturaUrl = null; URL.revokeObjectURL(enCola.url); siguienteCaptura(); }
+    });
+    $('dlg-elegir').addEventListener('close', function () {
+      if (!enCola) return;
+      var v = $('elegir-pagina').value, p = null;
+      if (/^s:/.test(v)) {
+        var sg = SUGERIDAS[+v.slice(2)];
+        p = { id: uid(), nombre: sg.nombre, url: sg.url, confianza: sg.confianza, activa: true };
+        cfg.paginas.push(p); guardarCfg(); mostrarFuentes();
+      } else p = cfg.paginas.filter(function (x) { return x.id === v; })[0];
+      if ($('dlg-elegir').returnValue === 'ok' && p) abrirConCaptura(p);
+      else { estadoCola('Captura salteada.'); URL.revokeObjectURL(enCola.url); siguienteCaptura(); }
+    });
+    var zona2 = $('capturas-zona');
+    zona2.addEventListener('dragover', function (e) { e.preventDefault(); zona2.classList.add('arrastrando'); });
+    zona2.addEventListener('dragleave', function () { zona2.classList.remove('arrastrando'); });
+    zona2.addEventListener('drop', function (e) { e.preventDefault(); zona2.classList.remove('arrastrando'); cargarCapturas(e.dataTransfer.files); });
     var zona = $('captura-zona');
     zona.addEventListener('dragover', function (e) { e.preventDefault(); zona.classList.add('arrastrando'); });
     zona.addEventListener('dragleave', function () { zona.classList.remove('arrastrando'); });
