@@ -127,6 +127,8 @@
 .captura-estado { margin: 8px 0 0 !important; color: var(--gris); font-size: .9rem; }
 .captura-estado:empty { display: none; }
 .captura-estado.error { color: var(--bordo); }
+.elegir-img { display: block; max-width: 100%; max-height: 40vh; object-fit: contain; border: 1px solid var(--gris-claro); border-radius: 6px; }
+#capturas-zona { margin: 10px 0; }
 .captura-ver summary { cursor: pointer; font-weight: 600; color: var(--bordo); }
 .captura-ver img { display: block; max-width: 100%; margin-top: 8px; border: 1px solid var(--gris-claro); border-radius: 6px; }
 
