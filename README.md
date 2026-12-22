@@ -28,6 +28,11 @@ Importar este repositorio en Vercel y aceptar. No hay que configurar nada: es un
 - **Registro de lluvias de Tres Lomas** ([lluvias-tres-lomas.vercel.app](https://lluvias-tres-lomas.vercel.app/), lluvias mensuales desde 1929): para Tres Lomas (hasta 30 km) la lluvia normal sale de ese registro y no de un modelo, y el informe dice cuánto llovió en el mes, en el año y en la campaña (octubre a marzo) contra lo normal a esa fecha, y con cuánto cerraría el mes si se cumple el pronóstico. Se lee solo cada vez que se abre la página: cuando se carga un mes nuevo en esa página, aparece acá.
 - Temperaturas normales 2006-2025 del reanálisis ERA5 (y lluvia normal para otros lugares). Se bajan una vez por lugar y quedan guardadas.
 
+### Próximos 7 días y El Niño
+
+- El informe (en pantalla, en el PDF y en el texto para WhatsApp) tiene una franja «Próximos 7 días» con un ícono por día (despejado, algo nublado, nublado, chaparrones, lluvia o tormentas), máxima y mínima, milímetros con su probabilidad y viento con su dirección. Abajo compara la lluvia de la semana con lo que suele llover en esas fechas según el registro de Tres Lomas.
+- La sección «Contexto: El Niño y La Niña» lee el índice ONI de la NOAA (gratis, sin clave, se actualiza una vez por mes) y explica qué suele significar para las lluvias de la zona y si la semana va en línea con eso.
+
 ### ¿Por qué las páginas que agrego no se actualizan solas?
 
 Sitios como Meteored, weather.com, Weather Underground, Windguru, Freemeteo o Infoclima no dejan que otra página lea sus datos, y los que tienen un servicio de datos piden clave o cobran. Copiarlos automáticamente iría contra sus condiciones de uso y se rompería cada vez que cambian el diseño. Por eso se cargan a mano, con una captura o con Excel. La mayoría muestra los mismos modelos que esta página ya lee sola (ECMWF, GFS, ICON).
@@ -52,7 +57,7 @@ En «Cargar valores» se puede elegir, arrastrar o pegar (Ctrl+V) una captura de
 
 - `index.html`, `clima.css`, `clima.js`: la página.
 - `lector-capturas.js`: arma la tabla de valores a partir de lo que lee el lector de capturas.
-- `api/smn.js`, `api/alertas.js`, `api/metno.js`: leen el SMN, sus alertas y MET Norway (Vercel los ejecuta solos).
+- `api/smn.js`, `api/alertas.js`, `api/metno.js`, `api/enso.js`: leen el SMN, sus alertas, MET Norway y el índice de El Niño de la NOAA (Vercel los ejecuta solos).
 - `styles.css`: estilos compartidos con el cotizador (colores bordó #8F131C y gris #5B5B5F).
 - `nube.js`, `nube-config.js`, `supabase.sql`: guardado en la nube.
 - `logo-morero.png`: logo de la página y del PDF.
