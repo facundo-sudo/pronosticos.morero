@@ -131,10 +131,12 @@
       <h3>Páginas que agregás vos</h3>
       <p class="ayuda">Las páginas web no dejan que otra página lea sus datos, así que se cargan con una captura de pantalla, copiando sus valores o con un Excel. Entran en el consenso según la confianza que les pongas.</p>
       <div class="captura" id="capturas-zona">
-        <p><b>Cargar capturas de pantalla.</b> Sacale una captura a la lista de días de cada página (Meteored, Freemeteo, weather.com, Weather Underground, AccuWeather…) y elegilas todas juntas, arrastralas acá o pegalas con Ctrl+V. La página reconoce de qué sitio es cada una, lee los números y te los muestra para revisar antes de guardarlos. Las imágenes no se suben a ningún lado.</p>
+        <p><b>Cargar capturas de pantalla.</b> Sacale una captura a la lista de días de cada página (Meteored, Freemeteo, weather.com, Weather Underground, AccuWeather…) y pegala acá, o elegí varias guardadas juntas. La página reconoce de qué sitio es cada una, lee los números y te los muestra para revisar antes de guardarlos. Las imágenes no se suben a ningún lado.</p>
         <div class="botones">
-          <label class="boton boton-primario">Cargar capturas de pantalla<input type="file" id="archivo-capturas" accept="image/*" multiple hidden></label>
+          <button type="button" class="boton boton-primario" id="btn-pegar-captura">Pegar captura</button>
+          <label class="boton">Cargar capturas guardadas<input type="file" id="archivo-capturas" accept="image/*" multiple hidden></label>
         </div>
+        <p class="ayuda">Sin guardar la imagen: en la computadora apretá <b>Windows + Shift + S</b>, marcá la parte de la página con los días y después tocá «Pegar captura» (o apretá Ctrl+V acá).</p>
         <p class="captura-estado" id="capturas-estado" role="status"></p>
       </div>
       <div id="lista-paginas" class="lista-fuentes"></div>

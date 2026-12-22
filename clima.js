@@ -2156,6 +2156,20 @@
       if ($('dlg-valores').open) leerCaptura(it.getAsFile());
       else if (!document.querySelector('dialog[open]')) { $('capturas-zona').scrollIntoView({ behavior: 'smooth', block: 'center' }); cargarCapturas([it.getAsFile()]); }
     });
+    $('btn-pegar-captura').addEventListener('click', function () {
+      var explicar = function () { estadoCola('No pude leer el portapapeles desde el botón. Apretá Ctrl+V en esta página para pegar la captura (en el celular, guardala y usá «Cargar capturas guardadas»).', true); };
+      if (!navigator.clipboard || !navigator.clipboard.read) return explicar();
+      navigator.clipboard.read().then(function (items) {
+        var archivos = [];
+        return Promise.all(items.map(function (it) {
+          var tipo = it.types.filter(function (t) { return /^image\//.test(t); })[0];
+          return tipo ? it.getType(tipo).then(function (b) { archivos.push(new File([b], 'captura.png', { type: tipo })); }) : null;
+        })).then(function () {
+          if (archivos.length) cargarCapturas(archivos);
+          else estadoCola('No hay ninguna imagen copiada. Sacá la captura con Windows + Shift + S y volvé a tocar «Pegar captura».', true);
+        });
+      }).catch(explicar);
+    });
     $('archivo-capturas').addEventListener('change', function () { cargarCapturas(this.files); this.value = ''; });
     $('dlg-valores').addEventListener('close', function () {
       if (enCola && enCola.abierta) { capturaUrl = null; URL.revokeObjectURL(enCola.url); siguienteCaptura(); }
