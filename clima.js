@@ -24,20 +24,27 @@
     { id: 'ukmo_seamless', nombre: 'UKMO', origen: 'Met Office, Reino Unido', peso: 1.1, desc: 'Muy bueno a corto y mediano plazo. Hasta 7 días.' },
     { id: 'gem_seamless', nombre: 'GEM', origen: 'Canadá', peso: 0.9, desc: 'Bueno; a veces exagera las lluvias. Hasta 10 días.' },
     { id: 'meteofrance_seamless', nombre: 'ARPEGE', origen: 'Météo-France', peso: 0.9, desc: 'Corto plazo. Hasta 4 días.' },
-    { id: 'jma_seamless', nombre: 'JMA', origen: 'Japón', peso: 0.8, desc: 'Sirve para comparar. Hasta 11 días.' }
+    { id: 'jma_seamless', nombre: 'JMA', origen: 'Japón', peso: 0.8, desc: 'Sirve para comparar. Hasta 11 días.' },
+    { id: 'smn', nombre: 'SMN', origen: 'Servicio Meteorológico Nacional', peso: 1.1, servidor: true, desc: 'Oficial de Argentina: pronóstico a 5 días de la estación más cercana, cuando el SMN lo publica. También trae las temperaturas medidas en esa estación para ver qué modelo acierta.' },
+    { id: 'metno', nombre: 'MET Norway', origen: 'Instituto Meteorológico de Noruega (Yr)', peso: 0.8, servidor: true, desc: 'Parte del modelo europeo con correcciones propias, así que cuenta un poco menos. Hasta 10 días.' }
   ];
   var PESO_CONFIANZA = { alta: 1.0, media: 0.6, baja: 0.3 };
 
+  // auto: ya se lee sola (no hace falta cargarla).
   var SUGERIDAS = [
-    { nombre: 'SMN (Servicio Meteorológico Nacional)', url: 'https://www.smn.gob.ar/', confianza: 'alta', nota: 'Oficial. Pronóstico a 7 días por localidad y, sobre todo, alertas y avisos de tormentas. Siempre mirar sus alertas.' },
+    { nombre: 'SMN (Servicio Meteorológico Nacional)', url: 'https://www.smn.gob.ar/', confianza: 'alta', auto: true, nota: 'Oficial. Ya se lee sola (pronóstico a 5 días cuando lo publica y temperaturas medidas). Mirar siempre sus alertas de tormentas.' },
+    { nombre: 'Windy', url: 'https://www.windy.com/-36.483/-62.836?-36.875,-62.836,8', confianza: 'alta', auto: true, nota: 'Excelente para ver en el mapa cómo llegan frentes y tormentas. Muestra ECMWF, GFS e ICON, que esta página ya lee solos: no hace falta cargar sus números.' },
     { nombre: 'Meteoblue', url: 'https://www.meteoblue.com/es/tiempo/semana', confianza: 'alta', nota: 'Combina muchos modelos y dice qué tan previsible es cada día. Muy confiable para cargar.' },
-    { nombre: 'Windy', url: 'https://www.windy.com/', confianza: 'alta', nota: 'Mapas para ver llegar frentes y tormentas. Muestra ECMWF, GFS e ICON, que esta página ya lee sola: no hace falta cargar sus números.' },
     { nombre: 'Bolsa de Cereales de Buenos Aires — Perspectiva agroclimática', url: 'https://www.bolsadecereales.com/', confianza: 'alta', nota: 'Informe semanal de climatólogos para la región pampeana. Ideal para la tendencia; no trae números día por día.' },
     { nombre: 'Bolsa de Comercio de Rosario — GEA', url: 'https://www.bcr.com.ar/es/mercados/gea', confianza: 'alta', nota: 'Clima y estado de los cultivos. Para la tendencia y el contexto.' },
     { nombre: 'INTA — SIGA (estaciones meteorológicas)', url: 'https://siga.inta.gob.ar/', confianza: 'alta', nota: 'Datos medidos en estaciones. No es un pronóstico: sirve para controlar lo que llovió de verdad.' },
-    { nombre: 'Meteored (tiempo.com)', url: 'https://www.meteored.com.ar/', confianza: 'media', nota: 'Usa el modelo europeo y lo presenta bien, pero redondea y no dice cuánto dudan los modelos.' },
-    { nombre: 'The Weather Channel (weather.com)', url: 'https://weather.com/es-AR', confianza: 'media', nota: 'Modelo propio de IBM, bueno a 3-5 días. Lo demás, solo como referencia.' },
+    { nombre: 'Windguru', url: 'https://www.windguru.cz', confianza: 'media', nota: 'Muy bueno para viento (pulverizaciones). Usa GFS e ICON, que ya se leen solos, más un modelo propio de alta resolución que no tiene acceso libre.' },
+    { nombre: 'Meteored', url: 'https://www.meteored.com.ar/tiempo-en_Tres+Lomas-America+Sur-Argentina-Provincia+de+Buenos+Aires--1-16347.html', confianza: 'media', nota: 'Usa el modelo europeo y lo presenta bien, pero redondea y no dice cuánto dudan los modelos. Su servicio de datos pide clave.' },
+    { nombre: 'The Weather Channel (weather.com)', url: 'https://weather.com/es-AR/ar/buenos-aires-province/city/tres-lomas/tenday', confianza: 'media', nota: 'Modelo propio de IBM, bueno a 3-5 días; los días siguientes, solo como referencia. Su servicio de datos pide clave.' },
+    { nombre: 'Weather Underground', url: 'https://www.wunderground.com/forecast/ar/tres-lomas', confianza: 'media', nota: 'Es de la misma empresa que weather.com y da el mismo pronóstico: alcanza con cargar uno de los dos.' },
+    { nombre: 'Infoclima', url: 'https://infoclima.com/pronosticos/argentina/buenos-aires/tres-lomas/extendido/', confianza: 'media', nota: 'Sitio argentino, útil para comparar. No informa con claridad de qué modelo sale cada día.' },
     { nombre: 'AccuWeather', url: 'https://www.accuweather.com/es/ar/argentina-weather', confianza: 'media', nota: 'Aceptable hasta 5 días. Su pronóstico a 45 o 90 días día por día NO es confiable: nadie puede pronosticar un día puntual a más de 15 días.' },
+    { nombre: 'Freemeteo', url: 'https://freemeteo.com.ar/eltiempo/tres-lomas/15dias/lista/?gid=3833773&language=spanishar&country=argentina', confianza: 'baja', nota: 'No dice de qué modelo sale y muestra 15 días con la misma seguridad. Si se carga, que cuente poco.' },
     { nombre: 'Apps del celular sin fuente o pronósticos día por día a más de 15 días', url: '', confianza: 'baja', nota: 'No recomendados: no dicen de qué modelo salen o prometen una precisión que no existe.' }
   ];
 
@@ -114,7 +121,7 @@
   function pedirBase(l) {
     return getJSON('https://api.open-meteo.com/v1/forecast?' + qs({
       latitude: l.lat, longitude: l.lon, timezone: TZ, past_days: 31, forecast_days: 16,
-      daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,et0_fao_evapotranspiration',
+      daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,et0_fao_evapotranspiration,weather_code,cloud_cover_mean',
       hourly: 'temperature_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,precipitation,precipitation_probability'
     }));
   }
@@ -161,12 +168,89 @@
       return res;
     });
   }
-  // Normales 1991-2020 (reanálisis ERA5), por día del año con ventana de ±7 días. Se guardan para no bajarlas cada vez.
+  // SMN y MET Norway se leen con las funciones de la carpeta api/ (Vercel las hace funcionar solas).
+  function pedirSmn(l) {
+    return getJSON('api/smn?' + qs({ lat: l.lat, lon: l.lon })).then(function (j) {
+      if (j && j.pronostico) Object.keys(j.pronostico).forEach(function (f) { j.pronostico[f].rafaga = null; });
+      return j;
+    });
+  }
+  function pedirMetno(l) {
+    var hoy = hoyISO();
+    return getJSON('api/metno?' + qs({ lat: l.lat, lon: l.lon })).then(function (j) {
+      var o = {};
+      // El día de hoy viene incompleto (solo las horas que faltan): no se usa.
+      Object.keys(j.dias || {}).forEach(function (f) { if (f > hoy) o[f] = { tmax: j.dias[f].tmax, tmin: j.dias[f].tmin, lluvia: j.dias[f].lluvia, rafaga: null }; });
+      return o;
+    });
+  }
+  // Registro mensual de lluvias de Tres Lomas (página «Lluvias en Tres Lomas» de MORERO, se actualiza al cargar cada mes).
+  var REGISTRO_URL = 'https://lluvias-tres-lomas.vercel.app/datos.js';
+  var TRES_LOMAS = { lat: -36.457, lon: -62.862 };
+  function distKm(a, b) {
+    var rad = Math.PI / 180, x = Math.sin((b.lat - a.lat) * rad / 2) * Math.sin((b.lat - a.lat) * rad / 2) +
+      Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lon - a.lon) * rad / 2) * Math.sin((b.lon - a.lon) * rad / 2);
+    return 12742 * Math.asin(Math.sqrt(x));
+  }
+  function pedirRegistro(l) {
+    if (distKm(l, TRES_LOMAS) > 30) return Promise.resolve(null);   // el registro es de Tres Lomas
+    return fetch(REGISTRO_URL, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (t) {
+      var ini = t.indexOf('['), fin = t.lastIndexOf(']');
+      var filas = JSON.parse(t.slice(ini, fin + 1));
+      return filas && filas.length ? filas : null;
+    });
+  }
+  var MESES_REG = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  var MESES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  function diasDelMes(anio, mes) { return new Date(Date.UTC(anio, mes + 1, 0)).getUTCDate(); }
+  // Promedio de cada mes con los años completos (12 meses cargados) anteriores al actual.
+  function promediosRegistro(filas, hastaAnio) {
+    var compl = filas.filter(function (f) { return f.anio < hastaAnio && MESES_REG.every(function (m) { return f[m] != null; }); });
+    if (compl.length < 10) return null;
+    return { meses: MESES_REG.map(function (m) { return suma(compl.map(function (f) { return f[m]; })) / compl.length; }), desde: compl[0].anio, hasta: compl[compl.length - 1].anio, n: compl.length };
+  }
+
+  function pedirEnso() { return getJSON('api/enso'); }
+  function pedirAlertas(l) { return getJSON('api/alertas?' + qs({ lat: l.lat, lon: l.lon, nombre: l.nombre })); }
+  var NIVEL = { minor: 'leve', moderate: 'moderada', severe: 'severa', extreme: 'extrema' };
+  function horaAlerta(iso) {
+    if (!iso) return '';
+    var d = new Date(iso);
+    return isNaN(d) ? iso : d.toLocaleString('es-AR', { timeZone: TZ, weekday: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' h';
+  }
+  function textoAlerta(a) {
+    return (a.titulo || ('Alerta por ' + a.evento)) + (a.zona ? ' (' + a.zona + ')' : '') +
+      (a.desde ? ', desde el ' + horaAlerta(a.desde) : '') + (a.hasta ? ' hasta el ' + horaAlerta(a.hasta) : '') + '.' + (a.descripcion ? ' ' + a.descripcion : '');
+  }
+  function claveAlertas(j) { return ((j && j.alertas) || []).map(function (a) { return a.evento + a.desde + a.hasta; }).sort().join('|'); }
+  // Mientras la página está abierta, se revisan las alertas del SMN cada 20 minutos.
+  setInterval(function () {
+    if (!datos || document.hidden) return;
+    pedirAlertas(datos.lugar).then(function (j) {
+      if (claveAlertas(j) === claveAlertas(datos.alertas)) { datos.alertas = j; mostrarAlertas(); return; }
+      var nuevas = j.alertas.length > ((datos.alertas && datos.alertas.alertas) || []).length;
+      datos.alertas = j; analizarYMostrar();
+      if (nuevas) toast('⚠ Nueva alerta del SMN para la zona.');
+    }).catch(function () { /* sin conexión: se reintenta */ });
+  }, 20 * 60 * 1000);
+
+  function textoSmn() {
+    var j = datos && datos.smn;
+    if (!j) return ' SMN: no disponible (solo funciona con la página publicada en Vercel).';
+    if (!j.estacion) return '';
+    var dias = Object.keys(j.medido || {}).sort(), ult = dias.length ? j.medido[dias[dias.length - 1]] : null;
+    return ' Estación del SMN más cercana: ' + j.estacion.nombre.toLowerCase().replace(/(^|\s)\S/g, function (x) { return x.toUpperCase(); }) + ' (' + j.estacion.km + ' km)' +
+      (ult && ult.tmax != null ? ', máxima medida el ' + fechaTxt(dias[dias.length - 1]).slice(0, 5) + ': ' + num(ult.tmax, 1) + ' °C' : '') + '.' +
+      (j.pronostico ? '' : ' ' + (j.avisoPronostico || 'Sin pronóstico del SMN hoy.'));
+  }
+
+  // Normales 2006-2025 (reanálisis ERA5), por día del año con ventana de ±7 días. Se bajan una sola vez por lugar y quedan guardadas
+  // (20 años y no 30 porque Open-Meteo cuenta cada 2 semanas de datos como un pedido y limita los pedidos por minuto).
   function pedirNormales(l) {
     var cache = leer(K.normales, {}), k = claveLugar(l);
-    if (cache[k] && cache[k].v === 1) return Promise.resolve(cache[k].dias);
+    if (cache[k] && cache[k].v === 2) return Promise.resolve(cache[k].dias);
     return getJSON('https://archive-api.open-meteo.com/v1/archive?' + qs({
-      latitude: l.lat, longitude: l.lon, timezone: TZ, start_date: '1991-01-01', end_date: '2020-12-31',
+      latitude: l.lat, longitude: l.lon, timezone: TZ, start_date: '2006-01-01', end_date: '2025-12-31',
       daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum'
     })).then(function (j) {
       var d = j.daily || {}, t = d.time || [], acc = {};
@@ -190,9 +274,10 @@
         }
         dias[md] = [r1(s[0] / s[3]), r1(s[1] / s[3]), Math.round(s[2] / s[3] * 100) / 100];
       });
+      Object.keys(cache).forEach(function (x) { if (!cache[x] || cache[x].v !== 2) delete cache[x]; });
       var claveLista = Object.keys(cache);
       if (claveLista.length >= 4) delete cache[claveLista[0]];
-      cache[k] = { v: 1, dias: dias };
+      cache[k] = { v: 2, dias: dias };
       escribir(K.normales, cache);
       return dias;
     });
@@ -212,11 +297,20 @@
     $('btn-actualizar').disabled = true;
     var nada = function () { return null; };
     var activos = MODELOS.filter(function (m) { return modeloActivo(m.id); });
+    var pedidoSmn = pedirSmn(l).catch(nada);
     Promise.all([
       pedirBase(l),
-      Promise.all(activos.map(function (m) { return pedirModelo(l, m).catch(nada); })),
+      Promise.all(activos.map(function (m) {
+        if (m.id === 'smn') return pedidoSmn.then(function (j) { return j && j.pronostico; });
+        if (m.id === 'metno') return pedirMetno(l).catch(nada);
+        return pedirModelo(l, m).catch(nada);
+      })),
       Promise.all([pedirEnsamble(l, 'ecmwf_ifs025').catch(nada), pedirEnsamble(l, 'gfs025').catch(nada)]),
-      pedirNormales(l).catch(nada)
+      pedirNormales(l).catch(nada),
+      pedidoSmn,
+      pedirAlertas(l).catch(nada),
+      pedirRegistro(l).catch(nada),
+      pedirEnso().catch(nada)
     ]).then(function (res) {
       var modelos = {};
       activos.forEach(function (m, i) { if (res[1][i] && Object.keys(res[1][i]).length) modelos[m.id] = res[1][i]; });
@@ -228,13 +322,14 @@
           o.lluvia = o.lluvia.concat(e[f].lluvia); o.tmin = o.tmin.concat(e[f].tmin); o.tmax = o.tmax.concat(e[f].tmax);
         });
       });
-      datos = { lugar: l, base: res[0], modelos: modelos, ens: ens, normales: res[3], hoy: hoyISO(), leido: ahoraTxt() };
+      datos = { lugar: l, base: res[0], modelos: modelos, ens: ens, normales: res[3], smn: res[4], alertas: res[5], registro: res[6], enso: res[7] && res[7].fase ? res[7] : null, hoy: hoyISO(), leido: ahoraTxt() };
+      datos.registroProm = res[6] ? promediosRegistro(res[6], +datos.hoy.slice(0, 4)) : null;
       guardarFoto();
       analizarYMostrar();
       var nm = Object.keys(modelos).length;
       est.innerHTML = 'Actualizado: <strong>' + esc(datos.leido) + '</strong> · ' + nm + ' modelo' + (nm === 1 ? '' : 's') +
         (Object.keys(ens).length ? ' + ensambles (' + ((ens[datos.hoy] || ens[Object.keys(ens)[0]]).lluvia.length) + ' corridas)' : '') +
-        (paginasConDatos().length ? ' + ' + paginasConDatos().length + ' página(s) cargada(s)' : '') + '.';
+        (paginasConDatos().length ? ' + ' + paginasConDatos().length + ' página(s) cargada(s)' : '') + '.' + textoSmn();
     }).catch(function (e) {
       est.className = 'estado error';
       est.textContent = 'No se pudieron leer los pronósticos (' + e.message + '). Revisá la conexión a internet y tocá «Actualizar pronóstico».';
@@ -282,6 +377,14 @@
     t.forEach(function (f, i) {
       if (f >= datos.hoy) return;
       obs[f] = { tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i], lluvia: d.precipitation_sum[i], medida: false };
+    });
+    // Temperaturas medidas en la estación del SMN (mejor que la estimación).
+    var med = (datos.smn && datos.smn.medido) || {};
+    Object.keys(med).forEach(function (f) {
+      if (f >= datos.hoy) return;
+      var o = obs[f] || (obs[f] = { tmax: null, tmin: null, lluvia: null, medida: false });
+      if (med[f].tmax != null) o.tmax = med[f].tmax;
+      if (med[f].tmin != null) o.tmin = med[f].tmin;
     });
     var reg = registrosLugar();
     Object.keys(reg).forEach(function (f) {
@@ -350,7 +453,13 @@
     var d = datos.base.daily || {}, i = (d.time || []).indexOf(f);
     return i < 0 || !d[nombre] ? null : d[nombre][i];
   }
-  function normalDe(f) { return datos.normales ? datos.normales[f.slice(5)] || datos.normales[f.slice(5) === '02-29' ? '02-28' : ''] : null; }
+  // Normal del día: temperaturas de ERA5; lluvia del registro de Tres Lomas si está, si no de ERA5.
+  function normalDe(f) {
+    var n = datos.normales ? datos.normales[f.slice(5)] || null : null;
+    var tx = n ? n[0] : null, tn = n ? n[1] : null, ll = n ? n[2] : null;
+    if (datos.registroProm) { var mes = +f.slice(5, 7) - 1; ll = Math.round(datos.registroProm.meses[mes] / diasDelMes(+f.slice(0, 4), mes) * 100) / 100; }
+    return tx == null && ll == null ? null : [tx, tn, ll];
+  }
 
   function deltaT(t, hr) {
     var tw = t * Math.atan(0.151977 * Math.sqrt(hr + 8.313659)) + Math.atan(t + hr) - Math.atan(hr - 1.676331) +
@@ -426,7 +535,8 @@
         f: f, tmax: r1(tmax), tmin: r1(tmin), rTx: rTx && rTx.map(r1), rTn: rTn && rTn.map(r1),
         lluvia: lluvia == null ? null : r1(lluvia), rLl: rangoLl && rangoLl.map(r1), prob: prob == null ? null : Math.round(prob * 100) / 100,
         p25: p25, pHel: pHel, rafaga: r1(rafaga), viento: r1(viento), et0: r1(et0), conf: conf, n: vals.length,
-        nTx: nor ? nor[0] : null, nTn: nor ? nor[1] : null, nLl: nor ? nor[2] : null, avisos: avisos
+        nTx: nor ? nor[0] : null, nTn: nor ? nor[1] : null, nLl: nor ? nor[2] : null, avisos: avisos,
+        dir: valorDiario('wind_direction_10m_dominant', f), nubes: valorDiario('cloud_cover_mean', f), codigo: valorDiario('weather_code', f)
       };
     });
 
@@ -450,11 +560,12 @@
     function num0(x) { return x == null || x === '' || isNaN(x) ? null : r1(Number(x)); }
 
     // Resumen
+    var hayLl = !!(datos.normales || datos.registroProm);
     var d7 = dias.slice(0, 7), d14 = dias.slice(0, 14);
     var res = {
       ll7: r1(suma(d7.map(function (d) { return d.lluvia; }))), ll14: r1(suma(d14.map(function (d) { return d.lluvia; }))),
-      nl7: datos.normales ? r1(suma(d7.map(function (d) { return d.nLl; }))) : null,
-      nl14: datos.normales ? r1(suma(d14.map(function (d) { return d.nLl; }))) : null,
+      nl7: hayLl ? r1(suma(d7.map(function (d) { return d.nLl; }))) : null,
+      nl14: hayLl ? r1(suma(d14.map(function (d) { return d.nLl; }))) : null,
       tx7: r1(prom(d7.map(function (d) { return d.tmax; }))), tn7: r1(prom(d7.map(function (d) { return d.tmin; }))),
       ntx7: datos.normales ? r1(prom(d7.map(function (d) { return d.nTx; }))) : null,
       ntn7: datos.normales ? r1(prom(d7.map(function (d) { return d.nTn; }))) : null,
@@ -467,22 +578,126 @@
     var obs = observado(), pasado = [];
     for (var j = 30; j >= 1; j--) {
       var fp = sumarDias(hoy, -j), o = obs[fp];
-      var np = datos.normales ? (datos.normales[fp.slice(5)] || [null, null, 0]) : null;
+      var np = normalDe(fp);
       pasado.push({ f: fp, ll: o && o.lluvia != null ? r1(o.lluvia) : null, medida: o ? o.medida : false, nl: np ? np[2] : null });
     }
     res.ll30 = r1(suma(pasado.map(function (p) { return p.ll; })));
-    res.nl30 = datos.normales ? r1(suma(pasado.map(function (p) { return p.nl; }))) : null;
+    res.nl30 = hayLl ? r1(suma(pasado.map(function (p) { return p.nl; }))) : null;
     res.medidas30 = pasado.filter(function (p) { return p.medida; }).length;
 
     var pulv = ventanasPulverizar();
     var Rr = {
       v: 1, id: uid(), emitido: ahoraTxt(), hoy: hoy, lugar: { nombre: datos.lugar.nombre, lat: datos.lugar.lat, lon: datos.lugar.lon },
-      dias: dias, comp: comp, res: res, pasado: pasado, pulv: pulv, hayNormales: !!datos.normales,
-      hayEns: Object.keys(datos.ens).length > 0, nEns: datos.ens[hoy] ? datos.ens[hoy].lluvia.length : 0
+      dias: dias, comp: comp, res: res, pasado: pasado, pulv: pulv, hayNormales: !!datos.normales, hayLluviaNormal: hayLl,
+      fuenteNormalLluvia: datos.registroProm ? 'registro de Tres Lomas ' + datos.registroProm.desde + '-' + datos.registroProm.hasta : 'ERA5 2006-2025',
+      registro: resumenRegistro(dias),
+      hayEns: Object.keys(datos.ens).length > 0, nEns: datos.ens[hoy] ? datos.ens[hoy].lluvia.length : 0,
+      alertasSmn: datos.alertas ? (datos.alertas.alertas || []) : null, alertasRevisado: datos.alertas ? ahoraTxt() : '',
+      enso: datos.enso || null
     };
+    Rr.semana = dias.slice(0, 7).map(function (d) {
+      var ic = iconoDia(d);
+      return { f: d.f, ic: ic, txt: ICONOS[ic].t, tmax: d.tmax, tmin: d.tmin, lluvia: d.lluvia, prob: d.prob, viento: d.viento, rafaga: d.rafaga, dir: rumbo(d.dir) };
+    });
     Rr.texto = redactar(Rr);
     Rr.avisos = avisosGenerales(Rr);
     return Rr;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Próximos 7 días: ícono del día, rumbo del viento y El Niño / La Niña
+  // ---------------------------------------------------------------------------
+  var ICONOS = {
+    sol: { t: 'Despejado', e: '☀️' }, parcial: { t: 'Algo nublado', e: '⛅' }, nublado: { t: 'Nublado', e: '☁️' },
+    chaparron: { t: 'Chaparrones', e: '🌦️' }, lluvia: { t: 'Lluvia', e: '🌧️' }, tormenta: { t: 'Tormentas', e: '⛈️' }
+  };
+  function iconoDia(d) {
+    var p = d.prob == null ? 0 : d.prob, ll = d.lluvia || 0, c = d.codigo;
+    if (p >= 0.4 && ll >= 1 && (c >= 95 || ll >= 20)) return 'tormenta';
+    if (p >= 0.5 && ll >= 1) return 'lluvia';
+    if (p >= 0.25 && ll >= 0.5) return 'chaparron';
+    if (d.nubes != null) return d.nubes >= 70 ? 'nublado' : d.nubes >= 30 ? 'parcial' : 'sol';
+    return p >= 0.15 ? 'parcial' : 'sol';
+  }
+  function rumbo(g) {
+    if (g == null) return '';
+    return ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(((g % 360) + 360) % 360 / 45) % 8];
+  }
+  function svgIcono(ic) {
+    var sol = '<circle cx="18" cy="17" r="8" fill="#e8a317"/>' + [0, 45, 90, 135, 180, 225, 270, 315].map(function (a) {
+      var r = a * Math.PI / 180; return '<line x1="' + (18 + 11 * Math.cos(r)).toFixed(1) + '" y1="' + (17 + 11 * Math.sin(r)).toFixed(1) + '" x2="' + (18 + 14 * Math.cos(r)).toFixed(1) + '" y2="' + (17 + 14 * Math.sin(r)).toFixed(1) + '" stroke="#e8a317" stroke-width="2.4" stroke-linecap="round"/>';
+    }).join('');
+    var nube = function (gris) { return '<path d="M14 36h22a8 8 0 0 0 0-16 11 11 0 0 0-21-2 7.5 7.5 0 0 0-1 18z" fill="' + gris + '"/>'; };
+    var gotas = '<g stroke="#2f6fb0" stroke-width="2.6" stroke-linecap="round"><line x1="17" y1="40" x2="15" y2="45"/><line x1="25" y1="40" x2="23" y2="45"/><line x1="33" y1="40" x2="31" y2="45"/></g>';
+    var rayo = '<path d="M27 34l-5 8h5l-3 7 9-10h-5l3-5z" fill="#e8a317"/>';
+    var c = ic === 'sol' ? '<g transform="translate(6 7)">' + sol + '</g>' :
+      ic === 'parcial' ? sol + nube('#b9b9be') :
+      ic === 'nublado' ? '<g transform="translate(0 -4)">' + nube('#9a9aa0') + '</g>' :
+      ic === 'chaparron' ? sol + '<g transform="translate(0 -3)">' + nube('#a8a8ae') + gotas + '</g>' :
+      ic === 'lluvia' ? '<g transform="translate(0 -4)">' + nube('#7d7d84') + gotas + '</g>' :
+      '<g transform="translate(0 -6)">' + nube('#5b5b5f') + rayo + '</g>';
+    return '<svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">' + c + '</svg>';
+  }
+  var TRIMESTRES = { DJF: 'dic-ene-feb', JFM: 'ene-feb-mar', FMA: 'feb-mar-abr', MAM: 'mar-abr-may', AMJ: 'abr-may-jun', MJJ: 'may-jun-jul', JJA: 'jun-jul-ago', JAS: 'jul-ago-sep', ASO: 'ago-sep-oct', SON: 'sep-oct-nov', OND: 'oct-nov-dic', NDJ: 'nov-dic-ene' };
+  function textoEnso(E, S) {
+    if (!E) return [];
+    var a = E.anomalia, txt = [];
+    var nombre = E.fase === 'Neutral' ? 'neutral (ni El Niño ni La Niña)' : E.fase + (E.intensidad ? ' ' + E.intensidad : '');
+    txt.push('El océano Pacífico está en fase ' + nombre + ': el índice ONI de la NOAA marca ' + (a > 0 ? '+' : '') + num(a, 1) + ' °C en el trimestre ' + (TRIMESTRES[E.trimestre] || E.trimestre) + ' ' + E.anio + '.');
+    if (E.fase === 'El Niño') txt.push('En la región pampeana, El Niño suele inclinar la primavera y el verano hacia lluvias por encima de lo normal, sobre todo entre octubre y enero. No asegura cada lluvia, pero hace más probables los meses húmedos y los excesos.');
+    else if (E.fase === 'La Niña') txt.push('En la región pampeana, La Niña suele traer primaveras y veranos más secos y calurosos de lo normal, con más riesgo de seca. No impide que llueva, pero hace menos probables los meses húmedos.');
+    else txt.push('En fase neutral el Pacífico no inclina las chances hacia un lado: pesan más los sistemas de cada semana.');
+    if (E.fase !== 'Neutral' && S && S.ll7 != null && S.nl7 != null) {
+      var c = comparaNormal(S.ll7, S.nl7, 0.25), arriba = c === 'por encima' || c === 'muy por encima', abajo = c === 'por debajo' || c === 'muy por debajo';
+      var esperado = E.fase === 'El Niño' ? arriba : abajo, contrario = E.fase === 'El Niño' ? abajo : arriba;
+      txt.push('El pronóstico de esta semana (' + num(S.ll7) + ' mm contra ' + num(S.nl7) + ' mm normales) ' + (esperado ? 'va en línea con esa tendencia.' : contrario ? 'va en contra de esa tendencia: es una semana, y la tendencia se mide en meses.' : 'está cerca de lo normal, sin marcar la tendencia.'));
+    }
+    return txt;
+  }
+
+  // Lo llovido según el registro de Tres Lomas: mes, año y campaña (octubre a marzo), contra el promedio a la misma fecha.
+  function resumenRegistro(dias) {
+    var filas = datos.registro, P = datos.registroProm;
+    if (!filas || !P) return null;
+    var anio = +datos.hoy.slice(0, 4), mes = +datos.hoy.slice(5, 7) - 1, dia = +datos.hoy.slice(8, 10);
+    var fila = function (a) { return filas.filter(function (f) { return f.anio === a; })[0] || {}; };
+    var fa = fila(anio), dm = diasDelMes(anio, mes), frac = dia / dm;
+    // Último mes con dato cargado
+    var ultimo = null;
+    filas.forEach(function (f) { MESES_REG.forEach(function (m, i) { if (f[m] != null) ultimo = { anio: f.anio, mes: i }; }); });
+    var llMes = fa[MESES_REG[mes]];
+    // Si el mes actual todavía no se cargó, se compara hasta el último mes cargado.
+    var fracAct = llMes == null ? 0 : frac;
+    var hasta = llMes == null ? 'hasta ' + MESES_LARGO[(mes + 11) % 12] : 'a esta fecha';
+    // Lo que falta del mes según el pronóstico (si el fin de mes entra en los 15 días)
+    var finMes = datos.hoy.slice(0, 8) + String(dm).padStart(2, '0');
+    var resto = dias.filter(function (d) { return d.f >= datos.hoy && d.f <= finMes; });
+    var cubre = resto.length && resto[resto.length - 1].f === finMes;
+    var pron = r1(suma(resto.map(function (d) { return d.lluvia; })));
+    // Año
+    var llAnio = 0, prAnio = 0;
+    for (var i = 0; i <= mes; i++) { var v = fa[MESES_REG[i]]; if (v != null) llAnio += v; prAnio += i < mes ? P.meses[i] : P.meses[i] * fracAct; }
+    // Campaña octubre a marzo
+    var enCampania = mes >= 9 || mes <= 2, camp = null;
+    if (enCampania) {
+      var a0 = mes >= 9 ? anio : anio - 1, llC = 0, prC = 0, meses = [];
+      for (var k = 9; k <= 14; k++) {
+        var mm = k % 12, aa = k < 12 ? a0 : a0 + 1;
+        if (aa > anio || (aa === anio && mm > mes)) break;
+        var vv = fila(aa)[MESES_REG[mm]]; if (vv != null) llC += vv;
+        prC += (aa === anio && mm === mes) ? P.meses[mm] * fracAct : P.meses[mm];
+        meses.push(mm);
+      }
+      var totalC = suma([9, 10, 11, 0, 1, 2].map(function (m) { return P.meses[m]; }));
+      camp = { nombre: a0 + '/' + String(a0 + 1).slice(2), llovido: r1(llC), promFecha: r1(prC), promTotal: r1(totalC) };
+    }
+    return {
+      fuente: 'Registro de lluvias de Tres Lomas', desde: P.desde, hasta: P.hasta,
+      mes: MESES_LARGO[mes], llMes: llMes == null ? null : r1(llMes), promMes: r1(P.meses[mes]), promMesFecha: r1(P.meses[mes] * frac),
+      pronRestoMes: pron, cierreMes: cubre && llMes != null ? r1(llMes + pron) : null, cubreFinMes: !!cubre,
+      corte: hasta, anio: anio, llAnio: r1(llAnio), promAnioFecha: r1(prAnio), promAnio: r1(suma(P.meses)), campania: camp,
+      ultimo: ultimo ? MESES_LARGO[ultimo.mes] + ' ' + ultimo.anio : ''
+    };
   }
 
   function ventanasPulverizar() {
@@ -510,7 +725,7 @@
   }
 
   function avisosGenerales(Rr) {
-    var lista = [];
+    var lista = (Rr.alertasSmn || []).map(function (a) { return { t: 'ALERTA SMN: ' + (a.titulo || a.evento), n: 'mal' }; });
     Rr.dias.slice(0, 10).forEach(function (d) {
       d.avisos.forEach(function (a) { lista.push({ t: a.t + ' · ' + diaCorto(d.f), n: a.n }); });
     });
@@ -571,7 +786,7 @@
     // Segunda semana
     var s2 = D.slice(7, 14), t2 = [];
     if (s2.length) {
-      var ll2 = r1(suma(s2.map(function (d) { return d.lluvia; }))), nl2 = Rr.hayNormales ? r1(suma(s2.map(function (d) { return d.nLl; }))) : null;
+      var ll2 = r1(suma(s2.map(function (d) { return d.lluvia; }))), nl2 = Rr.hayLluviaNormal ? r1(suma(s2.map(function (d) { return d.nLl; }))) : null;
       var tx2 = prom(s2.map(function (d) { return d.tmax; })), ntx2 = Rr.hayNormales ? prom(s2.map(function (d) { return d.nTx; })) : null;
       var c2 = comparaNormal(ll2, nl2, 0.3);
       t2.push('Tendencia (menor confianza): ' + (ll2 < 3 ? 'seguiría mayormente seco' : 'se insinúan lluvias por unos ' + num(ll2) + ' mm en total') +
@@ -597,13 +812,27 @@
       tl.push((ev.desde === ev.hasta ? cap(diaLargo(ev.desde)) : 'Del ' + diaLargo(ev.desde) + ' al ' + diaLargo(ev.hasta)) + ': unos ' + num(ev.mm) + ' mm' +
         (ev.hi ? ' (rango probable ' + num(ev.lo) + ' a ' + num(ev.hi) + ' mm)' : '') + ', probabilidad ' + pct(ev.pmax) + '.');
     });
+    var RG = Rr.registro;
+    if (RG) {
+      tl.push('Registro de Tres Lomas: en ' + RG.mes + ' ' + (RG.llMes == null ? 'todavía no hay lluvias cargadas' : 'llovieron ' + num(RG.llMes, 1) + ' mm') +
+        ' (el promedio del mes completo es ' + num(RG.promMes) + ' mm).' +
+        (RG.cierreMes != null ? ' Si se cumple el pronóstico, el mes cerraría con unos ' + num(RG.cierreMes) + ' mm, ' + (comparaNormal(RG.cierreMes, RG.promMes, 0.2) === 'normal' ? 'cerca de lo normal' : comparaNormal(RG.cierreMes, RG.promMes, 0.2) + ' de lo normal') + '.' :
+          RG.pronRestoMes > 0 ? ' El pronóstico suma ' + num(RG.pronRestoMes) + ' mm más en los próximos días.' : ''));
+      tl.push('En ' + RG.anio + ' llovieron ' + num(RG.llAnio) + ' mm; lo normal ' + RG.corte + ' es ' + num(RG.promAnioFecha) + ' mm (' + (RG.llAnio >= RG.promAnioFecha ? '+' : '') + num(RG.llAnio - RG.promAnioFecha) + ' mm).');
+      if (RG.campania) tl.push('Campaña ' + RG.campania.nombre + ' (octubre a marzo): ' + num(RG.campania.llovido) + ' mm hasta ahora, contra ' + num(RG.campania.promFecha) + ' mm normales ' + RG.corte + ' (la campaña completa promedia ' + num(RG.campania.promTotal) + ' mm).');
+    }
     sec.push({ titulo: 'Lluvias', lista: tl });
 
+    // Contexto: El Niño / La Niña
+    var ctx = textoEnso(Rr.enso, S);
+    if (ctx.length) sec.push({ titulo: 'Contexto: El Niño y La Niña', parrafos: ctx });
+
     // Riesgos
-    var rg = [];
+    var rg = (Rr.alertasSmn || []).map(function (a) { return 'ALERTA DEL SMN VIGENTE: ' + textoAlerta(a); });
     D.slice(0, 10).forEach(function (d) { d.avisos.forEach(function (a) { rg.push(cap(diaLargo(d.f)) + ': ' + a.t.toLowerCase() + (/ráfaga|viento/i.test(a.t) ? ' (' + num(d.rafaga) + ' km/h)' : a.t.indexOf('alor') >= 0 ? ' (' + num(d.tmax) + ' °C)' : a.t.indexOf('elada') >= 0 ? ' (mínima ' + num(d.tmin) + ' °C)' : a.t.indexOf('Lluvia') >= 0 ? ' (' + num(d.lluvia) + ' mm, hasta ' + num(d.rLl ? d.rLl[1] : d.lluvia) + ' mm)' : '') + '.'); }); });
-    if (!rg.length) rg.push('No se ven riesgos importantes (heladas, calor extremo, lluvias fuertes o viento) en los próximos 10 días.');
-    rg.push('Las tormentas fuertes y el granizo se definen a último momento: ante cualquier duda, mirar las alertas del SMN.');
+    if (!D.slice(0, 10).some(function (d) { return d.avisos.length; })) rg.push('Los modelos no muestran riesgos importantes (heladas, calor extremo, lluvias fuertes o viento) en los próximos 10 días.');
+    if (Rr.alertasSmn && !Rr.alertasSmn.length) rg.push('El SMN no tiene alertas vigentes para la zona (revisado ' + Rr.alertasRevisado + ').');
+    rg.push('Las tormentas fuertes y el granizo se definen a último momento: la página revisa las alertas del SMN cada 20 minutos mientras está abierta.');
     sec.push({ titulo: 'Riesgos', lista: rg });
 
     // Recomendaciones para el campo
@@ -669,8 +898,21 @@
     mostrar(R);
   }
 
+  function mostrarAlertas() {
+    var Rr = R, caja = $('alertas-smn');
+    if (!Rr || Rr.alertasSmn == null) { caja.innerHTML = ''; return; }
+    caja.innerHTML = Rr.alertasSmn.length ? Rr.alertasSmn.map(function (a) {
+      return '<div class="alerta-smn"><b>⚠ Alerta del SMN: ' + esc(a.titulo || a.evento) + '</b>' +
+        '<span>' + esc((a.zona ? a.zona + ' · ' : '') + (a.desde ? 'desde el ' + horaAlerta(a.desde) : '') + (a.hasta ? ' hasta el ' + horaAlerta(a.hasta) : '') + (a.nivel ? ' · severidad ' + (NIVEL[a.nivel.toLowerCase()] || a.nivel) : '')) + '</span>' +
+        (a.descripcion ? '<p>' + esc(a.descripcion) + '</p>' : '') + (a.instruccion ? '<p><i>' + esc(a.instruccion) + '</i></p>' : '') +
+        '<a href="https://www.smn.gob.ar/alertas" target="_blank" rel="noopener">Ver en el SMN</a></div>';
+    }).join('') : '<p class="sin-alertas">✓ Sin alertas del SMN para la zona · revisado ' + esc(Rr.alertasRevisado) + ' (se vuelve a revisar cada 20 minutos)</p>';
+    document.title = (Rr.alertasSmn.length ? '⚠ ' : '') + 'Pronóstico del clima · MORERO';
+  }
+
   function mostrar(Rr) {
     var S = Rr.res;
+    mostrarAlertas();
     // Indicadores
     var tiles = [
       { t: 'Lluvia próximos 7 días', v: num(S.ll7) + ' <small>mm</small>', n: S.nl7 != null ? 'Normal: ' + num(S.nl7) + ' mm' : '' },
@@ -680,6 +922,7 @@
       { t: 'Días con lluvia probable', v: S.diasLluvia7 + ' <small>de 7</small>', n: 'Probabilidad de 50% o más' }
     ];
     $('tiles').innerHTML = tiles.map(htmlTile).join('');
+    mostrarSemana(Rr);
     $('avisos').innerHTML = Rr.avisos.length ? Rr.avisos.map(function (a) { return '<span class="chip chip-' + a.n + '">⚠ ' + esc(a.t) + '</span>'; }).join('') :
       '<span class="chip chip-ok">✓ Sin avisos importantes en 10 días</span>';
     $('informe-texto').innerHTML = Rr.texto.map(function (s) {
@@ -694,6 +937,30 @@
     mostrarContexto(Rr);
     dibujarTodos(Rr);
     mostrarAciertos();
+  }
+
+  function nombreDia(f, hoy) { return f === hoy ? 'Hoy' : f === sumarDias(hoy, 1) ? 'Mañana' : cap(diaCorto(f)); }
+  function notaSemana(Rr) {
+    var S = Rr.res;
+    if (S.ll7 == null) return '';
+    var t = 'En la semana el pronóstico suma ' + num(S.ll7) + ' mm';
+    if (S.nl7 != null) {
+      var c = comparaNormal(S.ll7, S.nl7, 0.25);
+      t += '; en estas fechas suelen llover ' + num(S.nl7) + ' mm (' + Rr.fuenteNormalLluvia + '), así que sería una semana ' + (c === 'normal' ? 'normal' : c + ' de lo normal');
+    }
+    return t + '.';
+  }
+  function mostrarSemana(Rr) {
+    var caja = $('semana');
+    if (!Rr.semana || !Rr.semana.length) { caja.innerHTML = ''; return; }
+    caja.innerHTML = '<h3>Próximos 7 días</h3><div class="semana-dias">' + Rr.semana.map(function (d) {
+      var llueve = d.lluvia != null && d.lluvia >= 0.5;
+      return '<div class="sd' + (llueve ? ' sd-lluvia' : '') + '"><div class="sd-dia">' + esc(nombreDia(d.f, Rr.hoy)) + '</div>' + svgIcono(d.ic) +
+        '<div class="sd-txt">' + esc(d.txt) + '</div>' +
+        '<div class="sd-temp"><b>' + num(d.tmax) + '°</b> <span>' + num(d.tmin) + '°</span></div>' +
+        '<div class="sd-ll">' + (llueve ? num(d.lluvia, d.lluvia < 10 ? 1 : 0) + ' mm' : '0 mm') + (d.prob != null && d.prob >= 0.1 ? ' · ' + pct(d.prob) : '') + '</div>' +
+        '<div class="sd-viento">' + (d.viento != null ? (d.dir ? d.dir + ' ' : '') + num(d.viento) + ' km/h' : '') + (d.rafaga != null && d.rafaga >= 45 ? '<br><small>ráf. ' + num(d.rafaga) + '</small>' : '') + '</div></div>';
+    }).join('') + '</div><p class="semana-nota">' + esc(notaSemana(Rr)) + '</p>';
   }
 
   function htmlTile(x) { return '<div class="tile"><div class="t-titulo">' + esc(x.t) + '</div><div class="t-valor">' + x.v + '</div><div class="t-nota">' + esc(x.n || '') + '</div></div>'; }
@@ -783,7 +1050,11 @@
       { t: 'Últimos 30 días', v: num(S.ll30) + ' <small>mm</small>', n: (S.medidas30 ? S.medidas30 + ' días medidos con pluviómetro' : 'Estimado por satélite y modelos') },
       { t: 'Normal para esos 30 días', v: num(S.nl30) + ' <small>mm</small>', n: c30 ? 'Quedó ' + (c30 === 'normal' ? 'cerca de lo normal' : c30 + ' de lo normal') : '' },
       { t: 'Próximos 14 días', v: num(S.ll14) + ' <small>mm</small>', n: S.nl14 != null ? 'Normal: ' + num(S.nl14) + ' mm' : '' }
-    ].map(htmlTile).join('');
+    ].concat(Rr.registro ? [
+      { t: 'Llovido en ' + Rr.registro.mes + ' (registro)', v: (Rr.registro.llMes == null ? '—' : num(Rr.registro.llMes, 1)) + ' <small>mm</small>', n: (Rr.registro.llMes == null ? 'Sin cargar todavía · ' : '') + 'Promedio del mes: ' + num(Rr.registro.promMes) + ' mm' + (Rr.registro.cierreMes != null ? ' · cerraría con ~' + num(Rr.registro.cierreMes) : '') },
+      { t: 'Llovido en ' + Rr.registro.anio, v: num(Rr.registro.llAnio) + ' <small>mm</small>', n: 'Normal ' + Rr.registro.corte + ': ' + num(Rr.registro.promAnioFecha) + ' mm' }
+    ].concat(Rr.registro.campania ? [{ t: 'Campaña ' + Rr.registro.campania.nombre + ' (oct-mar)', v: num(Rr.registro.campania.llovido) + ' <small>mm</small>', n: 'Normal ' + Rr.registro.corte + ': ' + num(Rr.registro.campania.promFecha) + ' mm' }] : []) : []).map(htmlTile).join('') +
+      (Rr.registro ? '<p class="ayuda">Datos del <a href="https://lluvias-tres-lomas.vercel.app/" target="_blank" rel="noopener">registro de lluvias de Tres Lomas</a> (' + Rr.registro.desde + '-' + Rr.registro.hasta + ', último mes cargado: ' + esc(Rr.registro.ultimo) + '). Lo normal de lluvia de esta página sale de ese registro.</p>' : '');
     mostrarRegistros();
   }
 
@@ -837,10 +1108,10 @@
     sp.acumF = { tipo: 'barrasH', unidad: 'mm', items: items, ref: Rr.res.nl7, refNombre: 'Normal' };
     // Acumulado desde hace 30 días
     var xs = [], obsA = [], proA = [], norA = [], ao = 0, an = 0;
-    Rr.pasado.forEach(function (p) { ao += p.ll || 0; an += p.nl || 0; xs.push(diaCorto(p.f)); obsA.push(r1(ao)); proA.push(null); norA.push(Rr.hayNormales ? r1(an) : null); });
+    Rr.pasado.forEach(function (p) { ao += p.ll || 0; an += p.nl || 0; xs.push(diaCorto(p.f)); obsA.push(r1(ao)); proA.push(null); norA.push(Rr.hayLluviaNormal ? r1(an) : null); });
     proA[proA.length - 1] = r1(ao);
     var ap = ao;
-    Rr.dias.slice(0, 14).forEach(function (d) { ap += d.lluvia || 0; an += d.nLl || 0; xs.push(cap(diaCorto(d.f))); obsA.push(null); proA.push(r1(ap)); norA.push(Rr.hayNormales ? r1(an) : null); });
+    Rr.dias.slice(0, 14).forEach(function (d) { ap += d.lluvia || 0; an += d.nLl || 0; xs.push(cap(diaCorto(d.f))); obsA.push(null); proA.push(r1(ap)); norA.push(Rr.hayLluviaNormal ? r1(an) : null); });
     sp.acum30 = {
       x: xs, unidad: 'mm', yMin: 0, marcaX: Rr.pasado.length - 0.5, marcaTxt: 'hoy', series: [
         { tipo: 'linea', nombre: 'Llovió', valores: obsA, color: BORDO },
@@ -1104,7 +1375,7 @@
       SUGERIDAS.map(function (s, i) {
         var ya = cfg.paginas.some(function (p) { return p.nombre === s.nombre; });
         return '<tr><td class="izq">' + (s.url ? '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.nombre) + '</a>' : esc(s.nombre)) + '</td><td>' + htmlConf(s.confianza) + '</td><td class="izq">' + esc(s.nota) + '</td><td>' +
-          (s.url && s.confianza !== 'baja' ? (ya ? '<small>Agregada</small>' : '<button type="button" class="boton boton-chico" data-sugerida="' + i + '">Agregar</button>') : '') + '</td></tr>';
+          (s.auto ? '<small>Se lee sola</small>' : s.url ? (ya ? '<small>Agregada</small>' : '<button type="button" class="boton boton-chico" data-sugerida="' + i + '">Agregar</button>') : '') + '</td></tr>';
       }).join('') + '</tbody>';
   }
 
@@ -1124,15 +1395,138 @@
     paginaValores = p;
     var vals = manualLugar()[id] || {}, hoy = hoyISO();
     $('dlg-valores-titulo').textContent = 'Valores de ' + p.nombre + ' para ' + lugar().nombre;
-    $('dlg-valores-ayuda').innerHTML = (p.url ? 'Abrí <a href="' + esc(p.url) + '" target="_blank" rel="noopener">la página</a> y ' : '') + 'copiá lo que dice para cada día. Podés dejar casillas vacías.';
+    $('dlg-valores-ayuda').innerHTML = (p.url ? 'Abrí <a href="' + esc(p.url) + '" target="_blank" rel="noopener">la página</a> y ' : '') + 'copiá lo que dice para cada día, o leé una captura de pantalla. Podés dejar casillas vacías.';
     var h = '<thead><tr><th>Día</th><th>Mín °C</th><th>Máx °C</th><th>Lluvia mm</th><th>Prob. %</th></tr></thead><tbody>';
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < 15; i++) {
       var f = sumarDias(hoy, i), v = vals[f] || {};
       var inp = function (campo) { return '<td><input type="number" step="0.1" inputmode="decimal" data-f="' + f + '" data-c="' + campo + '" value="' + (v[campo] == null ? '' : v[campo]) + '"></td>'; };
       h += '<tr><td>' + esc(cap(diaCorto(f))) + '</td>' + inp('tmin') + inp('tmax') + inp('lluvia') + inp('prob') + '</tr>';
     }
     $('tabla-valores').innerHTML = h + '</tbody>';
+    $('captura-estado').textContent = ''; $('captura-estado').className = 'captura-estado';
+    $('captura-ver').hidden = true;
+    if (capturaUrl) { URL.revokeObjectURL(capturaUrl); capturaUrl = null; }
     $('dlg-valores').showModal();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Leer una captura de pantalla (todo en el navegador, la imagen no se sube)
+  // ---------------------------------------------------------------------------
+  var capturaUrl = null, lectorOcr = null, leyendoCaptura = false;
+  function estadoCaptura(t, error) {
+    var e = $('captura-estado'); e.textContent = t; e.className = 'captura-estado' + (error ? ' error' : '');
+  }
+  function cargarScript(src) {
+    return new Promise(function (ok, mal) {
+      var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { mal(new Error('No se pudo cargar ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+  function prepararOcr(progreso) {
+    if (lectorOcr) return lectorOcr;
+    var base = new URL('vendor/ocr/', location.href).href;
+    var simd = false;
+    try { simd = WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch (e) {}
+    lectorOcr = (window.Tesseract ? Promise.resolve() : cargarScript(base + 'tesseract.min.js')).then(function () {
+      return Tesseract.createWorker('spa', 1, {
+        workerPath: base + 'worker.min.js',
+        corePath: base + (simd ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js'),
+        langPath: base, gzip: true, workerBlobURL: false,
+        logger: function (m) { if (progreso) progreso(m); }
+      });
+    });
+    lectorOcr.catch(function () { lectorOcr = null; });
+    return lectorOcr;
+  }
+  // Agranda la imagen (bicúbica, más nítida que la del navegador) y la pasa a grises:
+  // el lector anda mucho mejor con letra grande y bien definida.
+  function prepararImagen(img) {
+    var movil = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+    var tope = movil ? 16e6 : 30e6;
+    var w = img.naturalWidth, h = img.naturalHeight;
+    var esc = Math.max(1, Math.min(3, Math.sqrt(tope / (w * h))));
+    var W = Math.round(w * esc), H = Math.round(h * esc);
+    var c0 = document.createElement('canvas'); c0.width = w; c0.height = h;
+    var x0 = c0.getContext('2d'); x0.drawImage(img, 0, 0);
+    var px = x0.getImageData(0, 0, w, h).data, g = new Float32Array(w * h), i, j, k;
+    for (i = 0, j = 0; j < g.length; i += 4, j++) g[j] = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+    // pesos bicúbicos (Catmull-Rom) para cada columna/fila de destino
+    function pesos(n, N) {
+      var idx = new Int32Array(N * 4), wt = new Float32Array(N * 4), s = n / N;
+      for (var d = 0; d < N; d++) {
+        var u = (d + 0.5) * s - 0.5, b = Math.floor(u), t = u - b;
+        var t2 = t * t, t3 = t2 * t;
+        var ws = [(-t3 + 2 * t2 - t) / 2, (3 * t3 - 5 * t2 + 2) / 2, (-3 * t3 + 4 * t2 + t) / 2, (t3 - t2) / 2];
+        for (var m = 0; m < 4; m++) { idx[d * 4 + m] = Math.min(n - 1, Math.max(0, b - 1 + m)); wt[d * 4 + m] = ws[m]; }
+      }
+      return { i: idx, w: wt };
+    }
+    var ph = pesos(w, W), pv = pesos(h, H);
+    var tmp = new Float32Array(W * h), r, o;
+    for (r = 0; r < h; r++) {
+      o = r * w;
+      for (k = 0; k < W; k++) {
+        var q = k * 4;
+        tmp[r * W + k] = g[o + ph.i[q]] * ph.w[q] + g[o + ph.i[q + 1]] * ph.w[q + 1] + g[o + ph.i[q + 2]] * ph.w[q + 2] + g[o + ph.i[q + 3]] * ph.w[q + 3];
+      }
+    }
+    var c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d'), out = x.createImageData(W, H), d = out.data;
+    var min = 255, max = 0, v;
+    for (j = 0; j < g.length; j++) { if (g[j] < min) min = g[j]; if (g[j] > max) max = g[j]; }
+    var f = max > min ? 255 / (max - min) : 1;
+    for (r = 0; r < H; r++) {
+      var q2 = r * 4, a0 = pv.i[q2] * W, a1 = pv.i[q2 + 1] * W, a2 = pv.i[q2 + 2] * W, a3 = pv.i[q2 + 3] * W;
+      var w0 = pv.w[q2], w1 = pv.w[q2 + 1], w2 = pv.w[q2 + 2], w3 = pv.w[q2 + 3];
+      for (k = 0; k < W; k++) {
+        v = (tmp[a0 + k] * w0 + tmp[a1 + k] * w1 + tmp[a2 + k] * w2 + tmp[a3 + k] * w3 - min) * f;
+        i = (r * W + k) * 4; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255;
+      }
+    }
+    x.putImageData(out, 0, 0);
+    return c;
+  }
+  function leerCaptura(archivo) {
+    if (!archivo || !/^image\//.test(archivo.type)) { estadoCaptura('Eso no es una imagen. Elegí una captura de pantalla (PNG o JPG).', true); return; }
+    if (leyendoCaptura) return;
+    leyendoCaptura = true;
+    if (capturaUrl) URL.revokeObjectURL(capturaUrl);
+    capturaUrl = URL.createObjectURL(archivo);
+    $('captura-img').src = capturaUrl; $('captura-ver').hidden = false;
+    estadoCaptura('Preparando el lector… (la primera vez tarda un poco más)');
+    var img = new Image();
+    new Promise(function (ok, mal) { img.onload = ok; img.onerror = function () { mal(new Error('No se pudo abrir la imagen')); }; img.src = capturaUrl; })
+      .then(function () {
+        return prepararOcr(function (m) {
+          if (m.status === 'recognizing text') estadoCaptura('Leyendo la captura… ' + Math.round(m.progress * 100) + '%');
+          else if (/load|initializ/.test(m.status)) estadoCaptura('Preparando el lector… ' + (m.progress ? Math.round(m.progress * 100) + '%' : ''));
+        });
+      })
+      .then(function (w) { estadoCaptura('Leyendo la captura…'); return w.recognize(prepararImagen(img), {}, { blocks: true, text: false }); })
+      .then(function (r) {
+        var palabras = [];
+        (r.data.blocks || []).forEach(function (b) { b.paragraphs.forEach(function (pa) { pa.lines.forEach(function (l) { l.words.forEach(function (w) { palabras.push(w); }); }); }); });
+        if (window.DEBUG_CAPTURA) window.DEBUG_CAPTURA = palabras.map(function (w) { return [w.text, w.bbox.x0, w.bbox.y0, w.bbox.x1, w.bbox.y1]; });
+        var p = paginaValores || {};
+        var res = LectorCapturas.leer(palabras, { hoy: hoyISO(), sitio: LectorCapturas.sitioDe((p.url || '') + ' ' + (p.nombre || '')) });
+        var n = 0, celdas = 0;
+        $('tabla-valores').querySelectorAll('input').forEach(function (inp) { inp.classList.remove('leido'); });
+        Object.keys(res.dias).forEach(function (f) {
+          var d = res.dias[f], usado = false;
+          ['tmin', 'tmax', 'lluvia', 'prob'].forEach(function (c) {
+            if (d[c] == null) return;
+            var inp = $('tabla-valores').querySelector('input[data-f="' + f + '"][data-c="' + c + '"]');
+            if (!inp) return;
+            inp.value = d[c]; inp.classList.add('leido'); usado = true; celdas++;
+          });
+          if (usado) n++;
+        });
+        var aviso = res.avisos.join(' ');
+        if (!n) estadoCaptura(aviso || 'No pude leer valores de esta captura. Podés copiarlos a mano.', true);
+        else estadoCaptura('Leí ' + n + (n === 1 ? ' día' : ' días') + (res.fahrenheit ? ' (pasé los °F a °C)' : '') + '. Los casilleros amarillos los completó el lector: compará con la captura antes de guardar, porque se puede equivocar con algún número. ' + aviso);
+      })
+      .catch(function (e) { estadoCaptura('No se pudo leer la captura: ' + e.message + '. Probá de nuevo o copiá los valores a mano.', true); })
+      .then(function () { leyendoCaptura = false; });
   }
   function guardarValores() {
     var man = manualLugar(), o = man[paginaValores.id] || {}, hoy = hoyISO();
@@ -1296,6 +1690,28 @@
     return cv.toDataURL('image/png');
   }
 
+  // Íconos del tiempo dibujados en el PDF (sol, nubes, gotas, rayo)
+  function iconoPdf(doc, ic, cx, cy) {
+    function sol(x, y, r) {
+      doc.setFillColor(232, 163, 23); doc.setDrawColor(232, 163, 23); doc.setLineWidth(0.5);
+      doc.circle(x, y, r, 'F');
+      for (var k = 0; k < 8; k++) { var a = k * Math.PI / 4; doc.line(x + (r + 0.8) * Math.cos(a), y + (r + 0.8) * Math.sin(a), x + (r + 1.8) * Math.cos(a), y + (r + 1.8) * Math.sin(a)); }
+    }
+    function nube(x, y, g) {
+      doc.setFillColor(g, g, g + 5);
+      doc.circle(x - 2.4, y + 0.6, 2, 'F'); doc.circle(x, y - 0.6, 2.7, 'F'); doc.circle(x + 2.5, y + 0.5, 2.1, 'F');
+      doc.rect(x - 2.4, y + 0.6, 4.9, 2, 'F');
+    }
+    function gotas(x, y) { doc.setDrawColor(47, 111, 176); doc.setLineWidth(0.55); [-2, 0, 2].forEach(function (d) { doc.line(x + d, y, x + d - 0.6, y + 1.8); }); }
+    function rayo(x, y) { doc.setFillColor(232, 163, 23); doc.triangle(x + 0.6, y, x - 1.2, y + 2.4, x + 0.3, y + 2.4, 'F'); doc.triangle(x + 0.3, y + 1.9, x - 0.4, y + 4.2, x + 1.6, y + 1.9, 'F'); }
+    if (ic === 'sol') sol(cx, cy, 2.6);
+    else if (ic === 'parcial') { sol(cx - 1.8, cy - 1.6, 2); nube(cx + 0.8, cy + 0.6, 185); }
+    else if (ic === 'nublado') nube(cx, cy, 154);
+    else if (ic === 'chaparron') { sol(cx - 1.8, cy - 2.2, 1.8); nube(cx + 0.6, cy - 0.4, 168); gotas(cx + 0.6, cy + 2.7); }
+    else if (ic === 'lluvia') { nube(cx, cy - 1, 125); gotas(cx, cy + 2.4); }
+    else { nube(cx, cy - 1.4, 91); rayo(cx, cy + 1.6); }
+  }
+
   function generarPDF(Rr) {
     if (!Rr) { toast('Todavía no hay pronóstico para descargar.'); return; }
     if (!window.jspdf) { alert('No se pudo cargar el generador de PDF.'); return; }
@@ -1370,6 +1786,37 @@
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor.apply(doc, GR); doc.text(t[2], x + 2.5, y + 14.8);
       });
       y += 22;
+      // Próximos 7 días
+      if (Rr.semana && Rr.semana.length) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor.apply(doc, BOR);
+        doc.text('Próximos 7 días', mx, y + 1); y += 4;
+        var n7 = Rr.semana.length, gap = 2, bw = (anchoUtil - gap * (n7 - 1)) / n7, bh = 38;
+        Rr.semana.forEach(function (d, i) {
+          var x = mx + i * (bw + gap), cx = x + bw / 2, llueve = d.lluvia != null && d.lluvia >= 0.5;
+          if (llueve) { doc.setFillColor(238, 244, 250); doc.setDrawColor(205, 220, 236); } else { doc.setFillColor(255, 255, 255); doc.setDrawColor(214, 214, 217); }
+          doc.setLineWidth(0.2); doc.roundedRect(x, y, bw, bh, 1.5, 1.5, 'FD');
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor.apply(doc, GR);
+          doc.text(pdfTxt(nombreDia(d.f, Rr.hoy)), cx, y + 4.2, { align: 'center' });
+          iconoPdf(doc, d.ic, cx, y + 11.5);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(6.5); doc.text(pdfTxt(d.txt), cx, y + 19.5, { align: 'center' });
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor.apply(doc, BOR);
+          var tx = num(d.tmax) + '°', tn = ' / ' + num(d.tmin) + '°';
+          var wtx = doc.getTextWidth(tx); doc.setFont('helvetica', 'normal'); var wtn = doc.getTextWidth(tn);
+          doc.setFont('helvetica', 'bold'); doc.text(tx, cx - (wtx + wtn) / 2, y + 24.5);
+          doc.setFont('helvetica', 'normal'); doc.setTextColor.apply(doc, GR); doc.text(tn, cx - (wtx + wtn) / 2 + wtx, y + 24.5);
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(47, 111, 176);
+          doc.text((llueve ? num(d.lluvia, d.lluvia < 10 ? 1 : 0) : '0') + ' mm' + (d.prob != null && d.prob >= 0.1 ? ' · ' + pct(d.prob) : ''), cx, y + 29, { align: 'center' });
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor.apply(doc, GR);
+          if (d.viento != null) doc.text((d.dir ? d.dir + ' ' : '') + num(d.viento) + ' km/h', cx, y + 33, { align: 'center' });
+          if (d.rafaga != null && d.rafaga >= 45) doc.text('ráf. ' + num(d.rafaga), cx, y + 36.2, { align: 'center' });
+        });
+        y += bh + 4;
+        var ns = notaSemana(Rr);
+        if (ns) {
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor.apply(doc, GR);
+          var lns = doc.splitTextToSize(pdfTxt(ns), anchoUtil); doc.text(lns, mx, y); y += lns.length * 3.8 + 3;
+        }
+      }
       if (Rr.avisos.length) {
         doc.setFillColor(247, 232, 233); doc.setDrawColor.apply(doc, BOR);
         doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
@@ -1451,7 +1898,7 @@
         (Rr.comp.some(function (c) { return c.tipo === 'pagina'; }) ? ' y las páginas ' + Rr.comp.filter(function (c) { return c.tipo === 'pagina'; }).map(function (c) { return c.nombre; }).join(', ') : '') +
         '. Las temperaturas son el promedio ponderado de las fuentes (el ECMWF y los modelos que más aciertan en la zona pesan más); la lluvia es la mediana ponderada, ' +
         'y la probabilidad combina cuántas fuentes dan lluvia con ' + (Rr.hayEns ? Rr.nEns + ' corridas de ensamble (ECMWF y GFS)' : 'el acuerdo entre modelos') + '. ' +
-        'Las normales son 1991-2020 (ERA5). Datos: Open-Meteo (CC BY 4.0). Ante alertas, consultar siempre al SMN.');
+        'Temperaturas normales: promedio 2006-2025 (ERA5); lluvia normal: ' + Rr.fuenteNormalLluvia + '. Datos: Open-Meteo y MET Norway (CC BY 4.0) y SMN (datos abiertos). Ante alertas, consultar siempre al SMN.');
 
       // Pie en todas las hojas
       var tot = doc.internal.getNumberOfPages();
@@ -1474,6 +1921,15 @@
     var t = '*Pronóstico del clima — ' + Rr.lugar.nombre + '*\n' + Rr.emitido + '\n\n';
     t += 'Lluvia 7 días: ' + num(Rr.res.ll7) + ' mm' + (Rr.res.nl7 != null ? ' (normal ' + num(Rr.res.nl7) + ')' : '') + ' · Máx. prom. ' + num(Rr.res.tx7) + ' °C · Mín. prom. ' + num(Rr.res.tn7) + ' °C\n';
     if (Rr.avisos.length) t += '⚠ ' + Rr.avisos.map(function (a) { return a.t; }).join(' · ') + '\n';
+    if (Rr.semana && Rr.semana.length) {
+      t += '\n*Próximos 7 días*\n';
+      Rr.semana.forEach(function (d) {
+        t += ICONOS[d.ic].e + ' ' + nombreDia(d.f, Rr.hoy) + ': ' + num(d.tmax) + '° / ' + num(d.tmin) + '° · ' +
+          (d.lluvia != null && d.lluvia >= 0.5 ? num(d.lluvia, d.lluvia < 10 ? 1 : 0) + ' mm' : 'sin lluvia') + (d.prob != null && d.prob >= 0.2 ? ' (' + pct(d.prob) + ')' : '') +
+          (d.viento != null ? ' · viento ' + (d.dir ? d.dir + ' ' : '') + num(d.viento) + ' km/h' : '') + '\n';
+      });
+      var ns = notaSemana(Rr); if (ns) t += ns + '\n';
+    }
     Rr.texto.forEach(function (s) {
       t += '\n*' + s.titulo + '*\n';
       (s.parrafos || []).forEach(function (p) { t += p + '\n'; });
@@ -1610,6 +2066,17 @@
       guardarCfg(); mostrarFuentes(); analizarYMostrar();
     });
     $('form-valores').addEventListener('submit', guardarValores);
+    $('archivo-captura').addEventListener('change', function () { if (this.files[0]) leerCaptura(this.files[0]); this.value = ''; });
+    document.addEventListener('paste', function (e) {
+      if (!$('dlg-valores').open || !e.clipboardData) return;
+      var it = Array.prototype.filter.call(e.clipboardData.items || [], function (i) { return /^image\//.test(i.type); })[0];
+      if (it) { e.preventDefault(); leerCaptura(it.getAsFile()); }
+    });
+    var zona = $('captura-zona');
+    zona.addEventListener('dragover', function (e) { e.preventDefault(); zona.classList.add('arrastrando'); });
+    zona.addEventListener('dragleave', function () { zona.classList.remove('arrastrando'); });
+    zona.addEventListener('drop', function (e) { e.preventDefault(); zona.classList.remove('arrastrando'); if (e.dataTransfer.files[0]) leerCaptura(e.dataTransfer.files[0]); });
+    $('tabla-valores').addEventListener('input', function (e) { if (e.target.classList) e.target.classList.remove('leido'); });
     $('btn-valores-borrar').addEventListener('click', function () { $('tabla-valores').querySelectorAll('input').forEach(function (i) { i.value = ''; }); });
     document.querySelectorAll('[data-cerrar]').forEach(function (b) { b.addEventListener('click', function () { b.closest('dialog').close(); }); });
 
