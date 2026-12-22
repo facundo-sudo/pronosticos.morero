@@ -114,7 +114,7 @@
   function pedirBase(l) {
     return getJSON('https://api.open-meteo.com/v1/forecast?' + qs({
       latitude: l.lat, longitude: l.lon, timezone: TZ, past_days: 31, forecast_days: 16,
-      daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,et0_fao_evapotranspiration',
+      daily: 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,et0_fao_evapotranspiration,weather_code,cloud_cover_mean,wind_direction_10m_dominant',
       hourly: 'temperature_2m,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,precipitation,precipitation_probability'
     }));
   }
@@ -426,6 +426,7 @@
         f: f, tmax: r1(tmax), tmin: r1(tmin), rTx: rTx && rTx.map(r1), rTn: rTn && rTn.map(r1),
         lluvia: lluvia == null ? null : r1(lluvia), rLl: rangoLl && rangoLl.map(r1), prob: prob == null ? null : Math.round(prob * 100) / 100,
         p25: p25, pHel: pHel, rafaga: r1(rafaga), viento: r1(viento), et0: r1(et0), conf: conf, n: vals.length,
+        cod: valorDiario('weather_code', f), nubes: valorDiario('cloud_cover_mean', f), dir: valorDiario('wind_direction_10m_dominant', f),
         nTx: nor ? nor[0] : null, nTn: nor ? nor[1] : null, nLl: nor ? nor[2] : null, avisos: avisos
       };
     });
@@ -680,6 +681,7 @@
       { t: 'Días con lluvia probable', v: S.diasLluvia7 + ' <small>de 7</small>', n: 'Probabilidad de 50% o más' }
     ];
     $('tiles').innerHTML = tiles.map(htmlTile).join('');
+    mostrarSemana(Rr);
     $('avisos').innerHTML = Rr.avisos.length ? Rr.avisos.map(function (a) { return '<span class="chip chip-' + a.n + '">⚠ ' + esc(a.t) + '</span>'; }).join('') :
       '<span class="chip chip-ok">✓ Sin avisos importantes en 10 días</span>';
     $('informe-texto').innerHTML = Rr.texto.map(function (s) {
@@ -694,6 +696,115 @@
     mostrarContexto(Rr);
     dibujarTodos(Rr);
     mostrarAciertos();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Próximos 7 días: estado del cielo con íconos (estilo de las páginas del tiempo)
+  // ---------------------------------------------------------------------------
+  // El ícono sale del consenso (probabilidad y milímetros) y, para la nubosidad y las tormentas,
+  // del modelo principal (código WMO y cobertura de nubes de Open-Meteo).
+  var CIELO = {
+    sol: { txt: 'Soleado', emoji: '☀️' },
+    solnube: { txt: 'Nubes y claros', emoji: '⛅' },
+    nube: { txt: 'Nublado', emoji: '☁️' },
+    chaparron: { txt: 'Chaparrones aislados', emoji: '🌦️' },
+    lluvia: { txt: 'Lluvia', emoji: '🌧️' },
+    tormenta: { txt: 'Tormentas', emoji: '⛈️' }
+  };
+  function tipoCielo(d) {
+    var cod = d.cod, nubes = d.nubes, prob = d.prob, ll = d.lluvia || 0;
+    var tormentoso = cod != null && cod >= 95;
+    if (prob != null && prob >= 0.5 && ll >= 1) return tormentoso ? 'tormenta' : 'lluvia';
+    if ((prob != null && prob >= 0.3) || ll >= 1) return tormentoso ? 'tormenta' : 'chaparron';
+    var codLluvia = cod != null && ((cod >= 51 && cod <= 67) || (cod >= 80 && cod <= 82));
+    if (codLluvia && (ll >= 0.2 || (prob != null && prob >= 0.15))) return 'chaparron';
+    if (nubes != null) return nubes < 25 ? 'sol' : nubes < 65 ? 'solnube' : 'nube';
+    if (cod != null) return cod <= 1 ? 'sol' : cod === 2 ? 'solnube' : 'nube';
+    return 'solnube';
+  }
+  var RUMBOS = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  function rumbo(g) { return g == null || isNaN(g) ? '' : RUMBOS[Math.round(((g % 360) + 360) % 360 / 45) % 8]; }
+  function svgIcono(k) {
+    var sol = function (cx, cy, r) {
+      var rayos = '';
+      for (var i = 0; i < 8; i++) {
+        var a = i * Math.PI / 4, r1_ = r + 4, r2 = r + 9;
+        rayos += '<line x1="' + (cx + r1_ * Math.cos(a)).toFixed(1) + '" y1="' + (cy + r1_ * Math.sin(a)).toFixed(1) + '" x2="' + (cx + r2 * Math.cos(a)).toFixed(1) + '" y2="' + (cy + r2 * Math.sin(a)).toFixed(1) + '"/>';
+      }
+      return '<g class="ic-sol"><circle cx="' + cx + '" cy="' + cy + '" r="' + r + '"/><g class="ic-rayos">' + rayos + '</g></g>';
+    };
+    var nube = function (dx, dy, cls) {
+      return '<path class="' + cls + '" transform="translate(' + dx + ' ' + dy + ')" d="M16 50h30a10 10 0 0 0 1.3-19.9A14 14 0 0 0 20 32.4 9 9 0 0 0 16 50z"/>';
+    };
+    var gotas = function (xs) { return '<g class="ic-gota">' + xs.map(function (x) { return '<line x1="' + x + '" y1="52" x2="' + (x - 3) + '" y2="60"/>'; }).join('') + '</g>'; };
+    var rayo = '<path class="ic-rayo" d="M34 46l-6 9h5l-3 8 9-11h-5l3-6z"/>';
+    var c = '';
+    if (k === 'sol') c = sol(32, 32, 11);
+    else if (k === 'solnube') c = sol(24, 22, 8) + nube(4, 4, 'ic-nube');
+    else if (k === 'nube') c = nube(-6, -4, 'ic-nube ic-nube-atras') + nube(2, 2, 'ic-nube');
+    else if (k === 'chaparron') c = sol(24, 18, 7) + nube(4, -4, 'ic-nube') + gotas([30, 40]);
+    else if (k === 'lluvia') c = nube(0, -6, 'ic-nube ic-nube-lluvia') + gotas([24, 33, 42]);
+    else c = nube(0, -8, 'ic-nube ic-nube-tormenta') + rayo + gotas([22, 46]);
+    return '<svg class="ic" viewBox="0 0 64 64" aria-hidden="true">' + c + '</svg>';
+  }
+  function flechaViento(g) {
+    if (g == null || isNaN(g)) return '';
+    // La dirección es de dónde viene el viento; la flecha (dibujada hacia abajo = viento del norte) apunta hacia dónde va.
+    return '<svg class="ic-flecha" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(' + Math.round(g) + 'deg)"><path d="M12 3v15m0 0l-5-5m5 5l5-5"/></svg>';
+  }
+  function etiquetaDia(f, i) {
+    if (i === 0) return 'Hoy';
+    if (i === 1) return 'Mañana';
+    var d = aFecha(f);
+    return cap(d.toLocaleDateString('es-AR', { weekday: 'long', timeZone: 'UTC' }));
+  }
+  function fechaCorta(f) { var d = aFecha(f); return d.getUTCDate() + ' ' + d.toLocaleDateString('es-AR', { month: 'short', timeZone: 'UTC' }).replace('.', ''); }
+  function hayLluvia(d) { return (d.prob != null && d.prob >= 0.15) || (d.lluvia != null && d.lluvia >= 0.5); }
+  function mostrarSemana(Rr) {
+    var el = $('semana'); if (!el) return;
+    var D = Rr.dias.slice(0, 7);
+    el.innerHTML = '<h3 class="semana-titulo">Próximos 7 días</h3><div class="semana-fila">' + D.map(function (d, i) {
+      var k = tipoCielo(d), c = CIELO[k];
+      var lluvia = hayLluvia(d) ?
+        '<div class="sd-lluvia"><b>' + pct(d.prob) + '</b><span>' + num(d.lluvia, d.lluvia > 0 && d.lluvia < 10 ? 1 : 0) + ' mm</span></div>' :
+        '<div class="sd-lluvia sd-seco"><span>Sin lluvia</span></div>';
+      var viento = (d.viento != null || d.rafaga != null) ?
+        '<div class="sd-viento" title="' + (d.dir != null ? 'Viento del ' + rumbo(d.dir) + '. ' : '') + 'Viento máximo y ráfagas">' + flechaViento(d.dir) +
+        '<span>' + (d.dir != null ? rumbo(d.dir) + ' ' : '') + num(d.viento) + '–' + num(d.rafaga) + ' km/h</span></div>' : '';
+      return '<div class="sd' + (i === 0 ? ' sd-hoy' : '') + '" title="' + esc(c.txt) + '">' +
+        '<div class="sd-dia">' + esc(etiquetaDia(d.f, i)) + '</div><div class="sd-fecha">' + esc(fechaCorta(d.f)) + '</div>' +
+        svgIcono(k) + '<div class="sd-cielo">' + esc(c.txt) + '</div>' + lluvia +
+        '<div class="sd-temp"><span class="sd-max">' + num(d.tmax) + '°</span> / <span class="sd-min">' + num(d.tmin) + '°</span></div>' + viento +
+        (d.avisos && d.avisos.length ? '<div class="sd-aviso">⚠ ' + esc(d.avisos.map(function (a) { return a.t; }).join(', ')) + '</div>' : '') +
+        '</div>';
+    }).join('') + '</div><p class="ayuda">Consenso de todos los modelos. El ícono resume la probabilidad de lluvia y la nubosidad; en rojo la máxima y en azul la mínima. Viento: dirección de donde viene, velocidad máxima y ráfagas.</p>';
+  }
+  // Ícono simple dibujado en el PDF (jsPDF no tiene emojis).
+  function iconoPDF(doc, k, cx, cy, s) {
+    function sol(x, y, r) {
+      doc.setDrawColor(242, 169, 0); doc.setFillColor(244, 180, 0); doc.setLineWidth(0.45 * s);
+      doc.circle(x, y, r, 'F');
+      for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4; doc.line(x + (r + 0.6 * s) * Math.cos(a), y + (r + 0.6 * s) * Math.sin(a), x + (r + 1.6 * s) * Math.cos(a), y + (r + 1.6 * s) * Math.sin(a)); }
+    }
+    function nube(x, y, col) {
+      doc.setFillColor.apply(doc, col);
+      doc.circle(x - 1.6 * s, y + 0.6 * s, 1.5 * s, 'F'); doc.circle(x + 0.3 * s, y - 0.5 * s, 2.1 * s, 'F'); doc.circle(x + 2.2 * s, y + 0.7 * s, 1.4 * s, 'F');
+      doc.roundedRect(x - 3.1 * s, y + 0.6 * s, 6.7 * s, 1.5 * s, 0.7 * s, 0.7 * s, 'F');
+    }
+    function gotas(xs, y) { doc.setDrawColor(47, 111, 176); doc.setLineWidth(0.45 * s); xs.forEach(function (x) { doc.line(cx + x * s, y, cx + (x - 0.5) * s, y + 1.3 * s); }); }
+    var claro = [205, 212, 220], medio = [170, 180, 191], oscuro = [128, 139, 151];
+    if (k === 'sol') sol(cx, cy, 1.8 * s);
+    else if (k === 'solnube') { sol(cx - 1.2 * s, cy - 1.1 * s, 1.3 * s); nube(cx + 0.5 * s, cy + 0.6 * s, claro); }
+    else if (k === 'nube') { nube(cx - 0.8 * s, cy - 0.6 * s, [222, 226, 231]); nube(cx + 0.6 * s, cy + 0.5 * s, claro); }
+    else if (k === 'chaparron') { sol(cx - 1.2 * s, cy - 1.6 * s, 1.1 * s); nube(cx + 0.4 * s, cy - 0.2 * s, claro); gotas([-0.4, 1.2], cy + 2.4 * s); }
+    else if (k === 'lluvia') { nube(cx, cy - 0.6 * s, medio); gotas([-1.4, 0, 1.4], cy + 1.9 * s); }
+    else {
+      nube(cx, cy - 0.9 * s, oscuro);
+      doc.setFillColor(244, 180, 0);
+      doc.triangle(cx + 0.4 * s, cy + 1.0 * s, cx - 0.9 * s, cy + 2.6 * s, cx + 0.1 * s, cy + 2.6 * s, 'F');
+      doc.triangle(cx + 0.5 * s, cy + 2.2 * s, cx - 0.4 * s, cy + 4.0 * s, cx + 1.1 * s, cy + 2.2 * s, 'F');
+      gotas([-1.8, 2.2], cy + 1.8 * s);
+    }
   }
 
   function htmlTile(x) { return '<div class="tile"><div class="t-titulo">' + esc(x.t) + '</div><div class="t-valor">' + x.v + '</div><div class="t-nota">' + esc(x.n || '') + '</div></div>'; }
@@ -1235,9 +1346,9 @@
   function descargarExcel() {
     if (!R) return;
     var wb = XLSX.utils.book_new(), Rr = R;
-    var cons = [['Día', 'Fecha', 'Mínima °C', 'Máxima °C', 'Lluvia mm', 'Lluvia mín. probable', 'Lluvia máx. probable', 'Prob. lluvia %', 'Ráfagas km/h', 'Evapotranspiración mm', 'Confianza', 'Fuentes', 'Mín. normal', 'Máx. normal', 'Avisos']];
+    var cons = [['Día', 'Fecha', 'Mínima °C', 'Máxima °C', 'Lluvia mm', 'Lluvia mín. probable', 'Lluvia máx. probable', 'Prob. lluvia %', 'Ráfagas km/h', 'Evapotranspiración mm', 'Confianza', 'Fuentes', 'Mín. normal', 'Máx. normal', 'Avisos', 'Cielo', 'Viento máx. km/h', 'Viento desde']];
     Rr.dias.forEach(function (d) {
-      cons.push([cap(diaLargo(d.f)), fechaTxt(d.f), d.tmin, d.tmax, d.lluvia, d.rLl ? d.rLl[0] : null, d.rLl ? d.rLl[1] : null, d.prob == null ? null : Math.round(d.prob * 100), d.rafaga, d.et0, d.conf, d.n, d.nTn, d.nTx, d.avisos.map(function (a) { return a.t; }).join(', ')]);
+      cons.push([cap(diaLargo(d.f)), fechaTxt(d.f), d.tmin, d.tmax, d.lluvia, d.rLl ? d.rLl[0] : null, d.rLl ? d.rLl[1] : null, d.prob == null ? null : Math.round(d.prob * 100), d.rafaga, d.et0, d.conf, d.n, d.nTn, d.nTx, d.avisos.map(function (a) { return a.t; }).join(', '), CIELO[tipoCielo(d)].txt, d.viento, rumbo(d.dir)]);
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cons), 'Consenso');
     [['Lluvia', 2], ['Máxima', 0], ['Mínima', 1]].forEach(function (par) {
@@ -1370,6 +1481,37 @@
         doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor.apply(doc, GR); doc.text(t[2], x + 2.5, y + 14.8);
       });
       y += 22;
+      // Próximos 7 días con íconos
+      (function () {
+        var D7 = Rr.dias.slice(0, 7), cw = (anchoUtil - 6 * 2) / 7, ch = 41;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(34, 34, 38);
+        doc.text('Próximos 7 días', mx, y + 1); y += 3.5;
+        D7.forEach(function (d, i) {
+          var x = mx + i * (cw + 2), xc = x + cw / 2, k = tipoCielo(d);
+          if (i === 0) { doc.setFillColor(247, 232, 233); doc.setDrawColor.apply(doc, BOR); } else { doc.setFillColor(255, 255, 255); doc.setDrawColor(214, 214, 217); }
+          doc.setLineWidth(0.2); doc.roundedRect(x, y, cw, ch, 1.5, 1.5, 'FD');
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(34, 34, 38);
+          doc.text(pdfTxt(etiquetaDia(d.f, i)), xc, y + 4.3, { align: 'center' });
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor.apply(doc, GR);
+          doc.text(fechaCorta(d.f), xc, y + 7.6, { align: 'center' });
+          iconoPDF(doc, k, xc, y + 13.2, 1.35);
+          doc.setFontSize(6.3); doc.setTextColor.apply(doc, GR);
+          doc.text(pdfTxt(CIELO[k].txt), xc, y + 21.6, { align: 'center' });
+          if (hayLluvia(d)) {
+            doc.setFont('helvetica', 'bold'); doc.setFontSize(7.6); doc.setTextColor(47, 111, 176);
+            doc.text(pct(d.prob) + ' · ' + num(d.lluvia, d.lluvia > 0 && d.lluvia < 10 ? 1 : 0) + ' mm', xc, y + 25.8, { align: 'center' });
+          } else { doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(150, 150, 155); doc.text('Sin lluvia', xc, y + 25.8, { align: 'center' }); }
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
+          var tMax = num(d.tmax) + '°', tMin = ' / ' + num(d.tmin) + '°', wMax = doc.getTextWidth(tMax);
+          doc.setFont('helvetica', 'normal'); var wMin = doc.getTextWidth(tMin); var x0 = xc - (wMax + wMin) / 2;
+          doc.setFont('helvetica', 'bold'); doc.setTextColor(181, 32, 40); doc.text(tMax, x0, y + 31);
+          doc.setFont('helvetica', 'normal'); doc.setTextColor(47, 111, 176); doc.text(tMin, x0 + wMax, y + 31);
+          doc.setFontSize(6.5); doc.setTextColor.apply(doc, GR);
+          doc.text((d.dir != null ? rumbo(d.dir) + ' ' : '') + num(d.viento) + '-' + num(d.rafaga) + ' km/h', xc, y + 35.5, { align: 'center' });
+          if (d.avisos && d.avisos.length) { doc.setFont('helvetica', 'bold'); doc.setFontSize(6); doc.setTextColor.apply(doc, BOR); doc.text(pdfTxt('! ' + d.avisos[0].t), xc, y + 39, { align: 'center', maxWidth: cw - 1.5 }); }
+        });
+        y += ch + 6;
+      })();
       if (Rr.avisos.length) {
         doc.setFillColor(247, 232, 233); doc.setDrawColor.apply(doc, BOR);
         doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
@@ -1474,6 +1616,12 @@
     var t = '*Pronóstico del clima — ' + Rr.lugar.nombre + '*\n' + Rr.emitido + '\n\n';
     t += 'Lluvia 7 días: ' + num(Rr.res.ll7) + ' mm' + (Rr.res.nl7 != null ? ' (normal ' + num(Rr.res.nl7) + ')' : '') + ' · Máx. prom. ' + num(Rr.res.tx7) + ' °C · Mín. prom. ' + num(Rr.res.tn7) + ' °C\n';
     if (Rr.avisos.length) t += '⚠ ' + Rr.avisos.map(function (a) { return a.t; }).join(' · ') + '\n';
+    t += '\n*Próximos 7 días*\n';
+    Rr.dias.slice(0, 7).forEach(function (d, i) {
+      var k = tipoCielo(d);
+      t += CIELO[k].emoji + ' ' + etiquetaDia(d.f, i) + ' ' + fechaCorta(d.f) + ': ' + num(d.tmax) + '° / ' + num(d.tmin) + '°' +
+        (hayLluvia(d) ? ' · 💧 ' + pct(d.prob) + ', ' + num(d.lluvia, d.lluvia > 0 && d.lluvia < 10 ? 1 : 0) + ' mm' : ' · sin lluvia') + '\n';
+    });
     Rr.texto.forEach(function (s) {
       t += '\n*' + s.titulo + '*\n';
       (s.parrafos || []).forEach(function (p) { t += p + '\n'; });

@@ -9,7 +9,7 @@ Importar este repositorio en Vercel y aceptar. No hay que configurar nada: es un
 ## Cómo se usa
 
 1. **Lugar**: viene Tres Lomas. Se puede buscar otra localidad o usar la ubicación del celular; los lugares quedan guardados.
-2. **Pronóstico del climatólogo**: indicadores de la semana contra lo normal, avisos (heladas, calor, lluvias fuertes, viento) y el informe escrito: situación general, próximos 3 días, resto de la semana, segunda semana, lluvias, riesgos, recomendaciones para el campo y qué tan seguro es.
+2. **Pronóstico del climatólogo**: franja «Próximos 7 días» con íconos del estado del cielo (soleado, nubes y claros, nublado, chaparrones, lluvia, tormentas), máxima y mínima, probabilidad y milímetros de lluvia, y viento con su dirección (también va en el PDF y en el texto para WhatsApp); indicadores de la semana contra lo normal, avisos (heladas, calor, lluvias fuertes, viento) y el informe escrito: situación general, próximos 3 días, resto de la semana, segunda semana, lluvias, riesgos, recomendaciones para el campo y qué tan seguro es.
 3. **Día por día**: tabla de 15 días con mínima, máxima, lluvia, rango probable, probabilidad, ráfagas y confianza, más gráficos de temperaturas (con el rango entre modelos y la normal), lluvia y probabilidad.
 4. **Comparación entre pronósticos**: lo que dice cada fuente día por día (lluvia, máxima, mínima o ráfagas), marcando con ▲ / ▼ la que se separa del consenso, y la lluvia de la semana según cada una.
 5. **Ventanas para pulverizar**: hora por hora para 5 días (viento, Delta T, calor y lluvia). Tocando una casilla se ve el detalle.
@@ -22,6 +22,7 @@ Importar este repositorio en Vercel y aceptar. No hay que configurar nada: es un
 
 - Modelos ECMWF (Europa), GFS (EE.UU.), ICON (Alemania), UKMO (Reino Unido), GEM (Canadá), ARPEGE (Francia) y JMA (Japón), más 82 corridas de ensamble (ECMWF y GFS) para la probabilidad de lluvia, a través de [Open-Meteo](https://open-meteo.com/) (gratuito, sin clave, licencia CC BY 4.0).
 - Normales 1991-2020 del reanálisis ERA5.
+- Ícono del día: sale de la probabilidad y los milímetros del consenso; la nubosidad y las tormentas, del código de tiempo y la cobertura de nubes del modelo principal de Open-Meteo.
 - Consenso: temperaturas = promedio ponderado; lluvia = mediana ponderada; probabilidad = acuerdo entre modelos combinado con los ensambles.
 
 ## Guardado
