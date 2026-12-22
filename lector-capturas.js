@@ -278,17 +278,13 @@
     return n;
   }
 
-  function leer(palabras, opciones) {
-    opciones = opciones || {};
-    var hoy = opciones.hoy || iso(new Date());
-    var sitio = opciones.sitio || '';
+  // Palabras con posición, agrupadas en renglones y en orden de lectura.
+  function prepararPalabras(palabras) {
     var P = palabras.map(function (w, i) {
       var t = String(w.text != null ? w.text : w[0]).trim();
       var b = w.bbox || { x0: w[1], y0: w[2], x1: w[3], y1: w[4] };
       return { i: i, t: t, l: limpiar(t), x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, h: Math.max(4, b.y1 - b.y0) };
     }).filter(function (p) { return p.t; });
-    // orden de lectura
-    // armar renglones y ordenar como se lee
     P.sort(function (a, b) { return a.cy - b.cy; });
     var renglones = [];
     P.forEach(function (p) {
@@ -299,10 +295,66 @@
     P = [];
     renglones.forEach(function (r, n) { r.items.sort(function (a, b) { return a.x0 - b.x0; }).forEach(function (p) { p.ln = n; P.push(p); }); });
     P.forEach(function (p, i) { p.i = i; });
+    return P;
+  }
+
+  // Valores de un día a partir de sus números (ya clasificados).
+  function valoresDia(lista, tipo, sitio, fahr, zona) {
+    if (tipo === 'h') lista.sort(function (x, y) { return Math.abs(x.p.cy - y.p.cy) < x.p.h * 0.5 ? x.p.x0 - y.p.x0 : x.p.cy - y.p.cy; });
+    else lista.sort(function (x, y) { return x.p.x0 - y.p.x0; });
+    var d = {};
+    var mm = lista.filter(function (v) { return v.tipo === 'mm'; });
+    if (mm.length) d.lluvia = Math.round(mm[0].v * 10) / 10;
+    var nums = lista.filter(function (v) { return v.tipo === 'n'; });
+    var sinProb = sitio === 'wunderground' || sitio === 'freemeteo';
+    if (!sinProb && (nums.length >= 3 || sitio === 'weather.com') && nums[0] && nums[0].pct && nums[0].v <= 100) d.prob = nums.shift().v;
+    else if (sitio === 'meteored' || sitio === 'accuweather') {
+      var pc = nums.filter(function (v) { return v.pct && v.p.cy < (nums[nums.length - 1] || v).p.cy - v.p.h * 0.5; })[0];
+      if (pc) { d.prob = pc.v; nums.splice(nums.indexOf(pc), 1); }
+    }
+    // En la zona de un solo día: si hay al menos dos números con "°" (o lo que el lector confunde con "°"), usar esos.
+    if (zona) {
+      var conGrado = nums.filter(function (v) { return /^[°º"”'*%€cCfF]/.test(v.suf || '') && !(v.pct && d.prob === v.v); });
+      if (conGrado.length >= 2) nums = conGrado;
+    }
+    var temps = nums.slice(0, 2).map(function (v) { return arreglarTemp(v, fahr); });
+    if (fahr) temps = temps.map(function (t) { return Math.round((t - 32) * 5 / 9 * 10) / 10; });
+    temps = temps.filter(function (t) { return t > -20 && t < 50; });
+    if (temps.length === 2) { d.tmax = Math.max(temps[0], temps[1]); d.tmin = Math.min(temps[0], temps[1]); }
+    else if (temps.length === 1 && tipo === 'h' && sitio !== 'meteored') d.tmax = temps[0];
+    return d;
+  }
+
+  // Controles finales sobre todos los días juntos.
+  function terminar(dias, sitio) {
+    var out = {};
+    Object.keys(dias).forEach(function (f) { out[f] = Object.assign({}, dias[f]); });
+    var fs = Object.keys(out);
+    var mx = mediana(fs.map(function (f) { return out[f].tmax; }).filter(function (x) { return x != null; }));
+    var mn = mediana(fs.map(function (f) { return out[f].tmin; }).filter(function (x) { return x != null; }));
+    fs.forEach(function (f) {
+      var d = out[f];
+      if (d.tmax == null || fs.length < 4) return;
+      if (Math.abs(d.tmax - mx) > 12 || (d.tmin != null && Math.abs(d.tmin - mn) > 12)) { delete d.tmax; delete d.tmin; }
+      if (!Object.keys(d).length) delete out[f];
+    });
+    // Meteored no muestra milímetros los días sin lluvia.
+    if (sitio === 'meteored') {
+      var conLluvia = Object.keys(out).filter(function (f) { return out[f].lluvia != null; }).length;
+      if (conLluvia) Object.keys(out).forEach(function (f) { if (out[f].lluvia == null && out[f].tmax != null) out[f].lluvia = 0; });
+    }
+    return out;
+  }
+
+  function leer(palabras, opciones) {
+    opciones = opciones || {};
+    var hoy = opciones.hoy || iso(new Date());
+    var sitio = opciones.sitio || '';
+    var P = prepararPalabras(palabras);
     var texto = P.map(function (p) { return p.l; }).join(' ');
     if (!sitio) sitio = sitioDe(texto);
 
-    var res = { sitio: sitio, dias: {}, avisos: [] };
+    var res = { sitio: sitio, dias: {}, crudo: {}, zonas: [], avisos: [] };
     if (sitio === 'windguru') {
       res.avisos.push('Windguru muestra el pronóstico hora por hora: no se puede leer de una captura. Copiá los valores a mano.');
       return res;
@@ -325,43 +377,61 @@
     if (opciones.debug) res.debug = est.dias.map(function (a, k) { return a.f + ' [' + a.partes.map(function (i) { return P[i].t; }).join(' ') + '] ' + rep.porDia[k].map(function (v) { return v.tipo + ':' + v.p.t; }).join(' '); });
 
     est.dias.forEach(function (a, k) {
-      var lista = rep.porDia[k];
-      if (est.tipo === 'h') lista.sort(function (x, y) { return Math.abs(x.p.cy - y.p.cy) < x.p.h * 0.5 ? x.p.x0 - y.p.x0 : x.p.cy - y.p.cy; });
-      else lista.sort(function (x, y) { return x.p.x0 - y.p.x0; });
-      var d = {};
-      var mm = lista.filter(function (v) { return v.tipo === 'mm'; });
-      if (mm.length) d.lluvia = Math.round(mm[0].v * 10) / 10;
-      var nums = lista.filter(function (v) { return v.tipo === 'n'; });
-      // probabilidad: un % al principio cuando hay más de dos números
-      var sinProb = sitio === 'wunderground' || sitio === 'freemeteo';
-      if (!sinProb && (nums.length >= 3 || sitio === 'weather.com') && nums[0] && nums[0].pct && nums[0].v <= 100) d.prob = nums.shift().v;
-      else if (sitio === 'meteored' || sitio === 'accuweather') {
-        var pc = nums.filter(function (v) { return v.pct && v.p.cy < (nums[nums.length - 1] || v).p.cy - v.p.h * 0.5; })[0];
-        if (pc) { d.prob = pc.v; nums.splice(nums.indexOf(pc), 1); }
-      }
-      var temps = nums.slice(0, 2).map(function (v) { return arreglarTemp(v, fahr); });
-      if (fahr) temps = temps.map(function (t) { return Math.round((t - 32) * 5 / 9 * 10) / 10; });
-      temps = temps.filter(function (t) { return t > -20 && t < 50; });
-      if (temps.length === 2) { d.tmax = Math.max(temps[0], temps[1]); d.tmin = Math.min(temps[0], temps[1]); }
-      else if (temps.length === 1 && est.tipo === 'h' && sitio !== 'meteored') d.tmax = temps[0];
-      if (Object.keys(d).length) res.dias[a.f] = d;
+      var d = valoresDia(rep.porDia[k], est.tipo, sitio, fahr);
+      if (Object.keys(d).length) res.crudo[a.f] = d;
     });
-    // Descartar temperaturas que no tienen sentido comparadas con los otros días
-    var fs = Object.keys(res.dias);
-    var mx = mediana(fs.map(function (f) { return res.dias[f].tmax; }).filter(function (x) { return x != null; }));
-    var mn = mediana(fs.map(function (f) { return res.dias[f].tmin; }).filter(function (x) { return x != null; }));
-    fs.forEach(function (f) {
-      var d = res.dias[f];
-      if (d.tmax == null || fs.length < 4) return;
-      if (Math.abs(d.tmax - mx) > 12 || (d.tmin != null && Math.abs(d.tmin - mn) > 12)) { delete d.tmax; delete d.tmin; }
+    res.dias = terminar(res.crudo, sitio);
+
+    // Zonas de cada día, para volver a leerlas más grandes (segunda pasada).
+    var h = est.h, sep = rep.sep, finV = 0, finH = 0;
+    rep.porDia.forEach(function (l) { l.forEach(function (v) { finV = Math.max(finV, v.p.y1); finH = Math.max(finH, v.p.x1); }); });
+    est.dias.forEach(function (a) {
+      var z;
+      if (est.tipo === 'h') z = { x0: a.x - sep / 2, x1: a.x + sep / 2, y0: a.y0 - h * 0.6, y1: Math.max(finV + h * 1.2, a.y + sep) };
+      else z = { x0: a.x0 - h, x1: Math.max(finH + h * 2, a.x0 + h * 20), y0: a.y - sep / 2, y1: a.y + sep / 2 };
+      z.f = a.f;
+      res.zonas.push(z);
     });
-    // Meteored no muestra milímetros los días sin lluvia.
-    if (sitio === 'meteored') {
-      var conLluvia = Object.keys(res.dias).filter(function (f) { return res.dias[f].lluvia != null; }).length;
-      if (conLluvia) Object.keys(res.dias).forEach(function (f) { if (res.dias[f].lluvia == null && res.dias[f].tmax != null) res.dias[f].lluvia = 0; });
-    }
     if (!Object.keys(res.dias).length) res.avisos.push('Encontré los días pero no los números. Probá con una captura más cerca, sin publicidades encima.');
     return res;
+  }
+
+  // Lee las palabras de la zona de un solo día (segunda pasada, imagen más grande).
+  function leerZona(palabras, opciones) {
+    var P = prepararPalabras(palabras);
+    // Sacar el nombre del día y su fecha
+    var fuera = {};
+    P.forEach(function (p, i) {
+      var esDia = p.l === 'hoy' || p.l === 'today' || p.l === 'manana' || p.l === 'man' || p.l === 'tomorrow' || DIAS.hasOwnProperty(p.l) || /^\d{1,2}\/\d{1,2}$/.test(p.l);
+      var sig = P[i + 1];
+      if (esDia) { fuera[i] = 1; if (sig && sig.ln === p.ln && /^\d{1,2}(\/\d{1,2})?$/.test(sig.l)) fuera[i + 1] = 1; }
+      if (/^\d{1,2}$/.test(p.l) && sig && sig.ln === p.ln && MESES[sig.l.slice(0, 3)]) { fuera[i] = 1; fuera[i + 1] = 1; }
+    });
+    var Q = P.filter(function (p, i) { return !fuera[i]; });
+    Q.forEach(function (p, i) { p.i = i; });
+    var vals = clasificar(Q, { sitio: opciones.sitio, tipo: opciones.tipo });
+    return valoresDia(vals, opciones.tipo, opciones.sitio, opciones.fahrenheit, true);
+  }
+
+  // Junta la primera lectura con la segunda (la segunda manda cuando leyó algo).
+  function combinar(res, segunda) {
+    var dias = {};
+    Object.keys(res.crudo || {}).forEach(function (f) { dias[f] = Object.assign({}, res.crudo[f]); });
+    Object.keys(segunda || {}).forEach(function (f) {
+      var d = dias[f] || (dias[f] = {}), s2 = segunda[f];
+      // En tarjetas (días uno al lado del otro) la segunda lectura es más confiable; en listas y en Weather Underground, sólo completa lo que faltó.
+      var manda = res.tipo === 'h' && res.sitio !== 'wunderground';
+      ['tmax', 'tmin', 'lluvia', 'prob'].forEach(function (c) {
+        if (s2[c] == null) return;
+        // una lluvia exagerada en la segunda lectura suele ser un punto perdido ("14 mm" leído "144mm")
+        if (c === 'lluvia' && d[c] != null && s2[c] > 60 && s2[c] > d[c] * 3) return;
+        if (manda || d[c] == null) d[c] = s2[c];
+      });
+      if (s2.tmax != null && s2.tmin == null && d.tmin != null && d.tmin > s2.tmax) delete d.tmin;
+    });
+    var r = Object.assign({}, res);
+    r.dias = terminar(dias, res.sitio);
+    return r;
   }
 
   // De qué página es la captura: se busca la dirección escrita en la barra del navegador
@@ -390,7 +460,7 @@
     return cuenta[0][1] >= 2 && cuenta[0][1] > cuenta[1][1] ? cuenta[0][0] : '';
   }
 
-  var api = { leer: leer, sitioDe: sitioDe, detectarSitio: detectarSitio };
+  var api = { leer: leer, leerZona: leerZona, combinar: combinar, sitioDe: sitioDe, detectarSitio: detectarSitio };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.LectorCapturas = api;
 })(this);

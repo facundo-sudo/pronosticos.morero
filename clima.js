@@ -1440,14 +1440,19 @@
   }
   // Agranda la imagen (bicúbica, más nítida que la del navegador) y la pasa a grises:
   // el lector anda mucho mejor con letra grande y bien definida.
-  function prepararImagen(img) {
+  function escalaImagen(img) {
     var movil = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
     var tope = movil ? 16e6 : 30e6;
-    var w = img.naturalWidth, h = img.naturalHeight;
-    var esc = Math.max(1, Math.min(3, Math.sqrt(tope / (w * h))));
+    return Math.max(1, Math.min(3, Math.sqrt(tope / (img.naturalWidth * img.naturalHeight))));
+  }
+  // r: recorte opcional { x0, y0, x1, y1 } en píxeles de la imagen original; esc: cuánto agrandar.
+  function prepararImagen(img, r, esc) {
+    r = r || { x0: 0, y0: 0, x1: img.naturalWidth, y1: img.naturalHeight };
+    var w = Math.max(1, Math.round(r.x1 - r.x0)), h = Math.max(1, Math.round(r.y1 - r.y0));
+    esc = esc || escalaImagen(img);
     var W = Math.round(w * esc), H = Math.round(h * esc);
     var c0 = document.createElement('canvas'); c0.width = w; c0.height = h;
-    var x0 = c0.getContext('2d'); x0.drawImage(img, 0, 0);
+    var x0 = c0.getContext('2d'); x0.drawImage(img, Math.round(r.x0), Math.round(r.y0), w, h, 0, 0, w, h);
     var px = x0.getImageData(0, 0, w, h).data, g = new Float32Array(w * h), i, j, k;
     for (i = 0, j = 0; j < g.length; i += 4, j++) g[j] = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
     // pesos bicúbicos (Catmull-Rom) para cada columna/fila de destino
@@ -1498,17 +1503,43 @@
       })
       .then(function (w) { aviso('Leyendo la captura…'); return w.recognize(prepararImagen(img), {}, { blocks: true, text: false }); })
       .then(function (r) {
-        var palabras = [];
-        (r.data.blocks || []).forEach(function (b) { b.paragraphs.forEach(function (pa) { pa.lines.forEach(function (l) { l.words.forEach(function (w) { palabras.push(w); }); }); }); });
+        var palabras = palabrasDe(r);
         if (window.DEBUG_CAPTURA) window.DEBUG_CAPTURA = palabras.map(function (w) { return [w.text, w.bbox.x0, w.bbox.y0, w.bbox.x1, w.bbox.y1]; });
-        return palabras;
+        return { palabras: palabras, img: img, esc: escalaImagen(img) };
       });
   }
+  function palabrasDe(r) {
+    var palabras = [];
+    (r.data.blocks || []).forEach(function (b) { b.paragraphs.forEach(function (pa) { pa.lines.forEach(function (l) { l.words.forEach(function (w) { palabras.push(w); }); }); }); });
+    return palabras;
+  }
+  // Primera lectura de toda la imagen y segunda lectura, más grande, de la zona de cada día.
+  function analizarCaptura(lec, sitio, aviso) {
+    var res = LectorCapturas.leer(lec.palabras, { hoy: hoyISO(), sitio: sitio });
+    if (!res.zonas || !res.zonas.length) return Promise.resolve(res);
+    var img = lec.img, W = img.naturalWidth, H = img.naturalHeight, segunda = {};
+    return prepararOcr().then(function (w) {
+      var cadena = Promise.resolve();
+      res.zonas.forEach(function (z, k) {
+        cadena = cadena.then(function () {
+          aviso('Revisando día por día… ' + (k + 1) + ' de ' + res.zonas.length);
+          var r = { x0: Math.max(0, z.x0 / lec.esc), y0: Math.max(0, z.y0 / lec.esc), x1: Math.min(W, z.x1 / lec.esc), y1: Math.min(H, z.y1 / lec.esc) };
+          if (r.x1 - r.x0 < 8 || r.y1 - r.y0 < 8) return;
+          var esc = Math.min(4, Math.sqrt(6e6 / ((r.x1 - r.x0) * (r.y1 - r.y0))));
+          return w.recognize(prepararImagen(img, r, esc), {}, { blocks: true, text: false }).then(function (o) {
+            var d = LectorCapturas.leerZona(palabrasDe(o), { sitio: res.sitio, tipo: res.tipo, fahrenheit: res.fahrenheit });
+            if (Object.keys(d).length) segunda[z.f] = d;
+          });
+        });
+      });
+      return cadena.then(function () { return LectorCapturas.combinar(res, segunda); }, function () { return res; });
+    });
+  }
   // Pasa lo leído a la tabla de «Cargar valores» (casilleros en amarillo para revisar).
-  function aplicarLectura(palabras) {
-    var p = paginaValores || {};
-    var sitio = LectorCapturas.sitioDe((p.url || '') + ' ' + (p.nombre || '')) || LectorCapturas.detectarSitio(palabras);
-    var res = LectorCapturas.leer(palabras, { hoy: hoyISO(), sitio: sitio });
+  function sitioPagina(p, palabras) {
+    return LectorCapturas.sitioDe(((p && p.url) || '') + ' ' + ((p && p.nombre) || '')) || LectorCapturas.detectarSitio(palabras);
+  }
+  function aplicarLectura(res) {
     var n = 0;
     $('tabla-valores').querySelectorAll('input').forEach(function (inp) { inp.classList.remove('leido'); });
     Object.keys(res.dias).forEach(function (f) {
@@ -1540,6 +1571,7 @@
     mostrarCapturaEnDialogo(url);
     estadoCaptura('Preparando el lector… (la primera vez tarda un poco más)');
     reconocer(url, estadoCaptura)
+      .then(function (lec) { return analizarCaptura(lec, sitioPagina(paginaValores, lec.palabras), estadoCaptura); })
       .then(aplicarLectura)
       .catch(function (e) { estadoCaptura('No se pudo leer la captura: ' + e.message + '. Probá de nuevo o copiá los valores a mano.', true); })
       .then(function () { leyendoCaptura = false; });
@@ -1575,9 +1607,9 @@
     enCola = { url: url };
     var aviso = function (t) { estadoCola(t + (resto ? ' (quedan ' + resto + ' más)' : '')); };
     aviso('Preparando el lector… (la primera vez tarda un poco más)');
-    reconocer(url, aviso).then(function (palabras) {
-      enCola.palabras = palabras;
-      var sitio = LectorCapturas.detectarSitio(palabras);
+    reconocer(url, aviso).then(function (lec) {
+      enCola.lec = lec; enCola.aviso = aviso;
+      var sitio = LectorCapturas.detectarSitio(lec.palabras);
       if (sitio === 'smn' || sitio === 'yr' || sitio === 'windy') {
         estadoCola('Esa captura es de ' + ({ smn: 'el SMN', yr: 'Yr (MET Norway)', windy: 'Windy' })[sitio] + ', que la página ya lee sola: no hace falta cargarla.');
         URL.revokeObjectURL(url); return siguienteCaptura();
@@ -1603,11 +1635,17 @@
     });
   }
   function abrirConCaptura(p) {
-    abrirValores(p.id);
-    mostrarCapturaEnDialogo(enCola.url);
-    enCola.abierta = true;
-    var n = aplicarLectura(enCola.palabras);
-    estadoCola(n ? 'Captura de ' + p.nombre + ' leída: revisá los valores y tocá «Guardar valores».' : 'No pude leer valores de la captura de ' + p.nombre + '.', !n);
+    var c = enCola;
+    analizarCaptura(c.lec, sitioPagina(p, c.lec.palabras), c.aviso).then(function (res) {
+      abrirValores(p.id);
+      mostrarCapturaEnDialogo(c.url);
+      c.abierta = true;
+      var n = aplicarLectura(res);
+      estadoCola(n ? 'Captura de ' + p.nombre + ' leída: revisá los valores y tocá «Guardar valores».' : 'No pude leer valores de la captura de ' + p.nombre + '.', !n);
+    }).catch(function (e) {
+      estadoCola('No se pudo leer la captura: ' + e.message + '.', true);
+      URL.revokeObjectURL(c.url); siguienteCaptura();
+    });
   }
   function guardarValores() {
     var man = manualLugar(), o = man[paginaValores.id] || {}, hoy = hoyISO();
