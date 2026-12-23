@@ -22,6 +22,7 @@ Importar este repositorio en Vercel y aceptar. No hay que configurar nada: es un
 
 - Modelos ECMWF (Europa), GFS (EE.UU.), ICON (Alemania), UKMO (Reino Unido), GEM (Canadá), ARPEGE (Francia) y JMA (Japón), más 82 corridas de ensamble (ECMWF y GFS) para la probabilidad de lluvia, a través de [Open-Meteo](https://open-meteo.com/) (gratuito, sin clave, licencia CC BY 4.0).
 - Normales 1991-2020 del reanálisis ERA5.
+- Lluvia real por mes (solo para Tres Lomas): se lee de https://lluvias-tres-lomas.vercel.app/datos.js cada vez que se abre la página; muestra los últimos 12 meses contra la normal 1991-2020 de esa misma serie y suma una línea al informe del climatólogo.
 - Ícono del día: sale de la probabilidad y los milímetros del consenso; la nubosidad y las tormentas, del código de tiempo y la cobertura de nubes del modelo principal de Open-Meteo.
 - Consenso: temperaturas = promedio ponderado; lluvia = mediana ponderada; probabilidad = acuerdo entre modelos combinado con los ensambles.
 

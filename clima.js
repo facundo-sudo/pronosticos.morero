@@ -626,6 +626,13 @@
       var c30 = comparaNormal(S.ll30, S.nl30, 0.25);
       rc.push('En los últimos 30 días llovieron ' + num(S.ll30) + ' mm' + (Rr.res.medidas30 ? '' : ' (estimado)') + ', ' + (c30 === 'normal' ? 'cerca de lo normal' : c30 + ' de lo normal') + ' (' + num(S.nl30) + ' mm).');
     }
+    if (esTresLomas(Rr.lugar) && lluviaReal.estado === 'ok') {
+      var LR = resumenLluviaReal(Rr.hoy);
+      if (LR && LR.ultimo) {
+        var cm = comparaNormal(LR.ultimo.mm, LR.ultimo.normal, 0.25);
+        rc.push('Lluvia medida en Tres Lomas: en ' + nombreMes(LR.ultimo).toLowerCase() + ' llovieron ' + num(LR.ultimo.mm) + ' mm, ' + (cm === 'normal' ? 'cerca de lo normal' : cm + ' de lo normal') + ' (' + num(LR.ultimo.normal) + ' mm). En ' + LR.anio + ' van ' + num(LR.acum) + ' mm, contra ' + num(LR.acumNormal) + ' mm normales para esos meses.');
+      }
+    }
     if (D.slice(0, 7).some(function (d) { return d.tmax >= 35; })) rc.push('Con máximas de 35 °C o más, evitar aplicar en las horas de calor y tener en cuenta el estrés en cultivos en floración.');
     if (D.slice(0, 7).some(function (d) { return d.tmin != null && d.tmin <= 3; })) rc.push('Con mínimas cercanas a 0 °C, cuidar cultivos sensibles a heladas y no aplicar herbicidas con heladas cerca.');
     sec.push({ titulo: 'Recomendaciones para el campo', lista: rc });
@@ -895,7 +902,69 @@
       { t: 'Normal para esos 30 días', v: num(S.nl30) + ' <small>mm</small>', n: c30 ? 'Quedó ' + (c30 === 'normal' ? 'cerca de lo normal' : c30 + ' de lo normal') : '' },
       { t: 'Próximos 14 días', v: num(S.ll14) + ' <small>mm</small>', n: S.nl14 != null ? 'Normal: ' + num(S.nl14) + ' mm' : '' }
     ].map(htmlTile).join('');
+    mostrarLluviaReal(Rr);
     mostrarRegistros();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Lluvia real medida en Tres Lomas (datos de la página lluvias-tres-lomas.vercel.app)
+  // ---------------------------------------------------------------------------
+  var URL_LLUVIAS_TL = 'https://lluvias-tres-lomas.vercel.app/';
+  var MESES_K = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+  var MESES_N = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  var lluviaReal = { estado: 'cargando', filas: null };
+  function cargarLluviaReal() {
+    var sc = document.createElement('script');
+    sc.src = URL_LLUVIAS_TL + 'datos.js?v=' + new Date().toISOString().slice(0, 13);
+    sc.onload = function () {
+      lluviaReal.filas = Array.isArray(window.LLUVIAS) ? window.LLUVIAS : null;
+      lluviaReal.estado = lluviaReal.filas ? 'ok' : 'error';
+      analizarYMostrar();
+    };
+    sc.onerror = function () { lluviaReal.estado = 'error'; if (R) mostrarLluviaReal(R); };
+    document.head.appendChild(sc);
+  }
+  function esTresLomas(l) { return l && Math.abs(l.lat - (-36.457)) < 0.25 && Math.abs(l.lon - (-62.862)) < 0.3; }
+  // Últimos 12 meses con su normal 1991-2020 (promedio de la misma serie).
+  function resumenLluviaReal(hoyF) {
+    var F = lluviaReal.filas; if (!F) return null;
+    var porAnio = {}; F.forEach(function (x) { porAnio[x.anio] = x; });
+    var normal = MESES_K.map(function (k) {
+      var v = []; for (var a = 1991; a <= 2020; a++) if (porAnio[a] && porAnio[a][k] != null) v.push(porAnio[a][k]);
+      return v.length ? suma(v) / v.length : null;
+    });
+    var a0 = +hoyF.slice(0, 4), m0 = +hoyF.slice(5, 7) - 1, meses = [];
+    for (var j = 12; j >= 0; j--) {
+      var m = m0 - j, a = a0; while (m < 0) { m += 12; a--; }
+      var v = porAnio[a] ? porAnio[a][MESES_K[m]] : null;
+      meses.push({ anio: a, mes: m, mm: v == null ? null : v, normal: normal[m], actual: j === 0 });
+    }
+    var ultimo = null; for (var i = meses.length - 1; i >= 0; i--) if (meses[i].mm != null) { ultimo = meses[i]; break; }
+    var anio = porAnio[a0], acum = 0, accN = 0, nMes = 0;
+    if (anio) MESES_K.forEach(function (k, i) { if (anio[k] != null) { acum += anio[k]; accN += normal[i] || 0; nMes++; } });
+    return { meses: meses, ultimo: ultimo, anio: a0, acum: r1(acum), acumNormal: r1(accN), nMes: nMes };
+  }
+  function nombreMes(x) { return MESES_N[x.mes] + ' ' + x.anio; }
+  function mostrarLluviaReal(Rr) {
+    var el = $('lluvia-real'); if (!el) return;
+    if (!esTresLomas(Rr.lugar)) { el.innerHTML = ''; return; }
+    if (lluviaReal.estado === 'cargando') { el.innerHTML = '<p class="ayuda">Cargando la lluvia medida en Tres Lomas…</p>'; return; }
+    var Z = lluviaReal.estado === 'ok' ? resumenLluviaReal(Rr.hoy) : null;
+    if (!Z) { el.innerHTML = '<p class="ayuda">No se pudo leer la lluvia medida desde <a href="' + URL_LLUVIAS_TL + '" target="_blank" rel="noopener">lluvias-tres-lomas</a>. Probá de nuevo más tarde.</p>'; return; }
+    var max = Math.max.apply(null, Z.meses.map(function (x) { return Math.max(x.mm || 0, x.normal || 0); }).concat([1]));
+    var h = '<h3>Lluvia real por mes en Tres Lomas</h3><p class="ayuda">Lo que midió el pluviómetro, mes por mes, según <a href="' + URL_LLUVIAS_TL + '" target="_blank" rel="noopener">lluvias-tres-lomas.vercel.app</a>. Se actualiza sola cuando se carga un mes nuevo en esa página. La normal es el promedio 1991-2020 de la misma serie.</p>';
+    h += '<div class="tiles">' + [
+      Z.ultimo ? { t: 'Último mes cargado: ' + nombreMes(Z.ultimo), v: num(Z.ultimo.mm, 1) + ' <small>mm</small>', n: 'Normal: ' + num(Z.ultimo.normal) + ' mm (' + pct(Z.ultimo.normal ? Z.ultimo.mm / Z.ultimo.normal : null) + ')' } : null,
+      { t: 'Acumulado ' + Z.anio + ' (' + Z.nMes + (Z.nMes === 1 ? ' mes' : ' meses') + ')', v: num(Z.acum) + ' <small>mm</small>', n: 'Normal para esos meses: ' + num(Z.acumNormal) + ' mm' }
+    ].filter(Boolean).map(htmlTile).join('') + '</div>';
+    h += '<div class="tabla-scroll"><table class="tabla tabla-real"><thead><tr><th>Mes</th><th>Llovió mm</th><th>Normal mm</th><th>Diferencia</th><th class="izq">Comparación</th></tr></thead><tbody>' +
+      Z.meses.slice().reverse().map(function (x) {
+        var dif = x.mm != null && x.normal != null ? x.mm - x.normal : null;
+        return '<tr' + (x.actual ? ' class="fila-mes-actual"' : '') + '><td>' + MESES_N[x.mes] + ' ' + x.anio + '</td><td><b>' + (x.mm == null ? '<span class="apagado">' + (x.actual ? 'en curso' : 'sin dato') + '</span>' : num(x.mm, 1)) + '</b></td><td>' + num(x.normal) + '</td>' +
+          '<td class="' + (dif == null ? '' : dif >= 0 ? 'dif-baja' : 'dif-alta') + '">' + (dif == null ? '—' : (dif >= 0 ? '+' : '') + num(dif)) + '</td>' +
+          '<td class="izq"><div class="barra-real"><span class="br-mm" style="width:' + ((x.mm || 0) / max * 100).toFixed(1) + '%"></span><span class="br-normal" style="left:' + ((x.normal || 0) / max * 100).toFixed(1) + '%"></span></div></td></tr>';
+      }).join('') + '</tbody></table></div><p class="ayuda">Barra azul: lo que llovió. Raya gris: lo normal para ese mes.</p>';
+    el.innerHTML = h;
   }
 
   function mostrarRegistros() {
@@ -1785,6 +1854,7 @@
     $('btn-restaurar').addEventListener('click', function () { nube('restaurarCopia'); });
 
     cargar();
+    cargarLluviaReal();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
